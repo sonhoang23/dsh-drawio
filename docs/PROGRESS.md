@@ -1,7 +1,32 @@
 # PROGRESS — 2026-12-11
 
-- Repository: `sonhoang23/dsh-drawio`, branch `main`.
-- P00: initial DSH integration and upstream protocol research; architecture and security contracts drafted.
-- P01: independent consent-gated remote editor prototype implemented with file import/new, downloaded `.drawio` exports and strict iframe event checks. The initial prototype is **not** offline and does **not** write to DSH workspace.
-- Verification required: run `npm test`, `npm run build`, inspect CI, install into a real DSH web profile, test iOS/desktop, then sign off P01.
-- P02 blocker: DSH plugin asset route does not serve upstream Draw.io HTML/JS tree; evaluate a pinned static app served on the existing authenticated DSH Host with isolation checks. No route or engine workaround has been deployed.
+## Repository
+- Sole target: `sonhoang23/dsh-drawio`, branch `main`.
+- No code taken from or changes made to previous personal diagram repositories.
+
+## P00 — IMPLEMENTED
+- Verified DSH bundle `dsh.bundle.patch` contract and `dsh.client` declaration, and the `main` / `sidebar.panellist` slots against official DSH sources.
+- Read official Draw.io JSON embed protocol and DSH plugin asset and workspace-file service references.
+- Created independent master plan, roadmap, security contract, upstream references and project rules.
+
+## P01 — CODE COMMITTED; REAL DSH ACCEPTANCE PENDING
+- Installable DSH profile bundle and prebuilt `lib/client.js` browser module.
+- Dedicated Drawio sidebar and editor main panel.
+- Explicit opt-in before loading third-party `embed.diagrams.net` iframe.
+- JSON protocol handshake: `init`, `load`, `autosave`, `save`, XML `export`.
+- New/open XML documents and download .drawio; no workspace writes.
+- Origin and source checks; XML size cap; basic DOCTYPE/ENTITY rejection.
+- Responsive panel, unsaved-change warning, rebuild script, Node tests and CI workflow.
+
+## Verification evidence
+- Remote Git branch head after push: `8afe939e182253d9c841a887097fe2b72920239b`.
+- Connector-backed JavaScript preflight: successful source parsing, generated bundle module registration, XML acceptance/rejection, exact message origin/source matching, and byte-for-byte build-output reconstruction.
+- No GitHub Actions runs were visible immediately after the push; **CI PASS is not claimed**.
+- `npm test`, installation in a running DSH Web profile, browser rendering, mobile and Cloudflare behavior have not yet been exercised in this environment.
+
+## P02–P04 — NOT STARTED
+- DSH packaged client asset route currently supports images/fonts, not arbitrary Draw.io HTML/JS. Validate a pinned static-editor deployment on the existing DSH listener without an additional port/tunnel; audit licenses and sandbox boundaries.
+- Add Host-scoped workspace file read/write only with an authenticated, atomic, revision-checked save contract. Built-in `workspaceFiles` Remote is read-only.
+- Verify Android, iOS Safari and desktop, including iframe/CSP, file downloads and unsaved-change recovery. Current upstream browser support must be checked before promising iOS 17 compatibility.
+
+**POC limitation:** the editor is remote and requires an explicit consent click; it is not offline and never saves files directly into DSH workspace.
