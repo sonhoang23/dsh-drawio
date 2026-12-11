@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+const source = readFileSync(new URL('../src/client.js', import.meta.url), 'utf8');
+const react = { createElement() { return null; } }, exports = {};
+vm.runInNewContext(source, { require(id) { assert.equal(id, 'react'); return react; }, exports }, { filename: 'src/client.js' });
+const api = exports.__test;
+test('recognizes XML and rejects non-XML, entities, and oversized inputs', () => {
+  assert.ok(api.validXml(api.blank()));
+  assert.ok(api.validXml('<?xml version="1.0"?><mxfile/>'));
+  assert.ok(api.validXml('<mxGraphModel/>'));
+  assert.equal(api.validXml('<!DOCTYPE mxfile><mxfile/>'), false);
+  assert.equal(api.validXml('<mxfile><!ENTITY x "y"></mxfile>'), false);
+  assert.equal(api.validXml('<script/>'), false);
+  assert.equal(api.validXml('x'.repeat(api.LIMIT + 1)), false);
+});
+test('normalizes unsafe names', () => {
+  assert.equal(api.safeName('../hello.xml'), 'hello.drawio');
+  assert.equal(api.safeName('test.drawio'), 'test.drawio');
+  assert.equal(api.safeName(''), 'diagram.drawio');
+  assert.equal(api.safeName('a:b.xml'), 'a_b.drawio');
+});
+test('rejects wrong iframe origin, window, events and formats', () => {
+  const frame = {}, msg = { origin: api.ORIGIN, source: frame, data: '{"event":"init"}' };
+  assert.equal(api.parseEvent(msg, frame).event, 'init');
+  assert.equal(api.parseEvent({ ...msg, origin: 'https://evil.example' }, frame), null);
+  assert.equal(api.parseEvent({ ...msg, source: {} }, frame), null);
+  assert.equal(api.parseEvent({ ...msg, data: '{"event":"unknown"}' }, frame), null);
+  assert.equal(api.parseEvent({ ...msg, data: '{broken' }, frame), null);
+  assert.equal(api.parseEvent({ ...msg, data: '{"event":"save","xml":123}' }, frame), null);
+});
+test('built bundle exports a DSH plugin and registers two slots', () => {
+  let registration;
+  vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'),
+    { window: { __ModuleLoader__: { load(value) { registration = value; } } } });
+  assert.equal(registration.id, 'dsh-drawio');
+  const plugin = registration.factory(id => { assert.equal(id, 'react'); return react; });
+  const names = [];
+  plugin.apply({ slots: { inject(name) { names.push(name); } } });
+  assert.deepEqual(names, ['main', 'sidebar.panellist']);
+});
+test('manifest and bundle layer are consistent', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const patch = readFileSync(new URL('../cordis.patch.yml', import.meta.url), 'utf8');
+  assert.equal(pkg.dsh.client.platform, 'web');
+  assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
+  assert.match(patch, /name: dsh-drawio/);
+});
