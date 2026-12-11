@@ -30,3 +30,8 @@
 - Verify Android, iOS Safari and desktop, including iframe/CSP, file downloads and unsaved-change recovery. Current upstream browser support must be checked before promising iOS 17 compatibility.
 
 **POC limitation:** the editor is remote and requires an explicit consent click; it is not offline and never saves files directly into DSH workspace.
+
+## v0.1.2 — frontend registration hardening
+- Use explicit default export conditions for host and browser entry resolution, restore informational UI dependency edges, and use generator registration for both slots.
+- Add package-scoped arrival, materialization, apply and slot registration diagnostics; test executes both slot factories rather than merely recording injection names.
+- Connector preflight executed generated bundle and both slot factories successfully. Exact alpha.4 source tag unavailable; runtime acceptance and Node CI remain pending. Root cause is not yet confirmed.

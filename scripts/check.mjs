@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../src/client.js', import.meta.url), 'utf8');
 const react = { createElement() { return null; } }, exports = {};
-vm.runInNewContext(source, { require(id) { assert.equal(id, 'react'); return react; }, exports }, { filename: 'src/client.js' });
+vm.runInNewContext(source, { console, require(id) { assert.equal(id, 'react'); return react; }, exports }, { filename: 'src/client.js' });
 const api = exports.__test;
 test('recognizes XML and rejects non-XML, entities, and oversized inputs', () => {
   assert.ok(api.validXml(api.blank()));
@@ -33,12 +33,16 @@ test('rejects wrong iframe origin, window, events and formats', () => {
 test('built bundle exports a DSH plugin and registers two slots', () => {
   let registration;
   vm.runInNewContext(readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8'),
-    { window: { __ModuleLoader__: { load(value) { registration = value; } } } });
+    { console, window: { __ModuleLoader__: { load(value) { registration = value; } } } });
   assert.equal(registration.id, 'dsh-drawio');
   const plugin = registration.factory(id => { assert.equal(id, 'react'); return react; });
-  const names = [];
-  plugin.apply({ slots: { inject(name) { names.push(name); } } });
+  const names = [], registrations = [];
+  plugin.apply({ slots: { inject(name, factory) { names.push(name); [...factory()]; }, register(options, component) { registrations.push({ options, component }); return () => {}; } } });
   assert.deepEqual(names, ['main', 'sidebar.panellist']);
+  assert.equal(registrations[0].options.key, 'drawio');
+  assert.equal(registrations[1].options.id, 'drawio');
+  assert.equal(typeof registrations[0].component, 'function');
+  assert.equal(typeof registrations[1].component, 'function');
 });
 test('manifest and bundle layer are consistent', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));

@@ -1,4 +1,5 @@
 /* Independent DSH Drawio web POC: intentionally no previous plugin code. */
+console.info('[dsh-drawio] client factory materializing');
 const React = require('react');
 const h = React.createElement;
 const PANEL_ID = 'drawio';
@@ -169,13 +170,17 @@ function Page() {
   );
 }
 function apply(ctx) {
+  console.info('[dsh-drawio] client apply');
   ctx.slots.inject('main', function* () {
+    console.info('[dsh-drawio] registering main panel');
     yield ctx.slots.register({ name: 'main', key: PANEL_ID }, Page);
   });
-  ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-    name: 'sidebar.panellist', id: PANEL_ID, order: 12, label: 'Drawio'
-  }, Icon));
+  ctx.slots.inject('sidebar.panellist', function* () {
+    console.info('[dsh-drawio] registering sidebar panel');
+    yield ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 12, label: 'Drawio' }, Icon);
+  });
 }
+exports.name = 'dsh-drawio';
 exports.inject = ['slots'];
 exports.apply = apply;
 exports.PANEL_ID = PANEL_ID;
