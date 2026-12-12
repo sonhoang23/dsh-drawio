@@ -149,3 +149,6 @@ Detached uncompressed multi-page snapshot transform, isolated before/after previ
 
 ### P09 QA hardening (alpha.15)
 Confirmed alpha.13 real Chromium editor + desktop/mobile client fixtures passed; WebKit installation failed because ubuntu-latest now selects Ubuntu 26.04, unsupported by pinned Playwright 1.56.1. Pin CI runner to Ubuntu 24.04; retain WebKit acceptance tests. Extend production client fixture to apply Soft Pastel, create actual snapshot preview (desktop), then verify persisted native fillColor; no physical device claim. Snapshot preview carries selected page, stale document restore cleared, grid respects locked/hidden ancestors. CI for this revision pending.
+
+### P10 engine checkpoint
+User reported overlapping Style Studio and identical preview on roadmap-relationships.drawio page 02. Read-only source review found 60 vertices (59 colored default shapes), 58 edges. Pinned default stylesheet uses shape=label, previously excluded. Alpha.15 CI also failed because native Apply changed zero cells. Add label support, semantic hue remapping, uniform/keep/colors modes, relative font sizes and counts; preserve shape/geometry/terminal and skip protected/special cells. Regression for default labels and grouped colors added. User roadmap not modified. Browser QA pending.

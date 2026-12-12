@@ -129,3 +129,20 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | ST-09 | Desktop/mobile/Cloudflare and save/undo regression | Browser regression extended, CI and actual runtime pending |
 
 Dependency: ST-01–04 → initial ST-09 acceptance → ST-05–07 → ST-08. No new trust boundary or runtime dependencies. Style does not mutate geometry or directly save files.
+
+## P10 — Style Studio UX & Reliability (approved)
+
+| ID | Work | Status |
+|---|---|---|
+| STX-01 | Recognize default label shapes and skip protected cells | Candidate |
+| STX-02 | Shared apply and preview transform | Candidate |
+| STX-03 | Semantic palette, uniform, keep colors, colors only; font hierarchy | Candidate |
+| STX-04 | Right inspector and mobile sheet | Planned |
+| STX-05 | Preset thumbnails | Planned |
+| STX-06 | Debounced automatic actual preview | Planned |
+| STX-07 | Canvas-only before/after | Planned |
+| STX-08 | Synchronized zoom/pan/page and fullscreen comparison | Planned |
+| STX-09 | Mobile sheet | Planned |
+| STX-10 | Changed/skipped counts | Engine candidate |
+| STX-11 | Cancel obsolete previews | Planned |
+| STX-12 | Multi-page regression with default shape and semantic palette | Unit candidate; browser pending |
