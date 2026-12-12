@@ -42,7 +42,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | UI-03 | Minimal toolbar | Compact controls candidate |
 | UI-04 | Fullscreen | Full-window mode candidate |
 | UI-05 | Collapsible inspectors | Format inspector preference candidate |
-| UI-06 | Remember viewport/page | Backlog |
+| UI-06 | Remember viewport/page | Session zoom restore candidate; page/pan pending |
 | UI-07 | Keyboard shortcuts | Parent keyboard shortcut candidate |
 | UI-08 | Filename/save status | Save status candidate |
 | UI-09 | Persist preferences | Local preferences candidate |

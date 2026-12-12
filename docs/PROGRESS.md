@@ -103,3 +103,6 @@ Added browser test using actual built React client, actual pinned editor runtime
 
 ### P08 client fixture follow-up
 Run 48917287350 passed Node/build and independent editor XML/PNG/SVG/isolation smoke, but production client fixture timed out waiting for ready. Removed unnecessary handshake-vs-iframe-load ordering dependency: retain the nonce-validated port on either arrival order and begin only after frame load, init and handshake all arrive. Added bounded diagnostics to the fixture; root cause still to be confirmed by CI. No ready claim until the test passes.
+
+### P04/P08 — export correlation and zoom preference
+Upstream pinned EditorUi creates export replies containing the incoming `message`; use per-request random dshRequestId plus document epoch/format to reject stale exports, including after timeout. A 20s bounded export wait surfaces errors, and document replacement is blocked during pending operations. Added session-scoped zoom capture through documented load.zoomEvents/createLoadMessage scale and restore via load.scale. Pan/page persistence and cross-reload zoom still pending. Real client smoke remains the acceptance gate.
