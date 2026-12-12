@@ -97,3 +97,16 @@ test('workspace input preserves host bytes and refuses absent, invalid and overs
     assert.ok(api.workspaceInput(p).error);
   }
 });
+
+test('new file names and sibling paths never accept separators or device aliases',()=>{
+  assert.equal(api.newDiagramPath('/ws','new'),'\/ws/new.drawio');
+  assert.equal(api.siblingPath('folder/a.drawio','copy.drawio.xml'),'folder/copy.drawio.xml');
+  for(const x of ['../other','x/y','x\\y','NUL','a:stream','..',''])assert.throws(()=>api.newDiagramPath('/ws',x));
+});
+test('folder action only registers when supported and disposes with viewer',()=>{
+  let action;const off=[];
+  const dispose=api.registerWorkbench({registerTab(){return()=>off.push('tab');},registerFileViewer(){return()=>off.push('viewer');},registerFileAction(a){action=a;return()=>off.push('action');},openFile(){}});
+  assert.equal(action.when({isDir:true,sessionId:'s'}),true);
+  assert.equal(action.when({isDir:false,sessionId:'s'}),false);
+  dispose();assert.deepEqual(off,['action','viewer','tab']);
+});

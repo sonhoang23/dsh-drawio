@@ -40,3 +40,6 @@ Editor upstream: https://github.com/jgraph/drawio, https://www.drawio.com/docs/r
 
 ### Workspace preview candidate
 On a compatible Better Sidebar host, `.drawio` can be opened through its registered `fsRead` viewer; `.drawio.xml` detection requires host sniff/dispatch support. The editor loads a temporary editable copy and downloads it explicitly; it does not save changes to the original workspace file. Host dispatch and multiple-tab behavior still require real DSH QA.
+
+### Guarded workspace editing
+For compatible DSH Hosts with native fs.writeBytes and a live workspace-write session, the workspace viewer reads an opaque version and supports Save, Save As in the same directory, folder-menu create, and explicitly enabled autosave. If the Host rejects the scope, it falls back to editing a copy. Save conflicts never intentionally overwrite the stale version. Actual installed DSH write acceptance remains pending.
