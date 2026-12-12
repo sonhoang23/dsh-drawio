@@ -13,7 +13,9 @@ const runtime=createLocalRuntime({lock,loadArchive:async()=>war});
 const peer={principal:{kind:'owner'},signal:new AbortController().signal};
 const diagram='<mxfile><diagram id="fixture" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="DSH_TEST_NODE" vertex="1" parent="1"><mxGeometry x="20" y="20" width="100" height="40" as="geometry"/></mxCell></root></mxGraphModel></diagram><diagram id="fixture2" name="Page-2"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="3" value="DSH_SECOND_PAGE" vertex="1" parent="1"><mxGeometry x="20" y="20" width="100" height="40" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>';
 const files=new Map([['/ws',{type:'directory'}],['/ws/fixture.drawio',{type:'file',xml:diagram,version:'v1'}]]);
-let writes=0;
+const longLineDiagram=diagram.replace('<mxfile>','<mxfile><!--'+'A'.repeat(173581)+'-->');
+files.set('/ws/long-line.drawio',{type:'file',xml:longLineDiagram,version:'v1'});
+let writes=0,rawReads=0;
 const fs={
   resolve:async(p,{cwd='/ws'}={})=>({targetKey:p.startsWith('/')?p:cwd+'/'+p}),
   stat:async t=>files.get(t.targetKey),lstat:async p=>files.get(p),
@@ -24,15 +26,16 @@ const fs={
 const ctx={get:k=>({fs,sessions:{get:id=>id==='fixture'?{}:undefined},sandboxPolicy:{resolve:()=>({workspaceRoot:'/ws',mode:'workspace-write'})}})[k]};
 const assets=new Map();
 for(const [route,file] of [['/react.js','../node_modules/react/umd/react.production.min.js'],['/react-dom.js','../node_modules/react-dom/umd/react-dom.production.min.js'],['/client.js','../lib/client.js']])assets.set(route,await readFile(new URL(file,import.meta.url)));
-const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;width:100%;overflow:hidden}#app{width:75%;height:70%;overflow:hidden}@media(max-width:600px){#app{width:100%}}</style></head><body><div id="app"></div><script src="/react.js"></script><script src="/react-dom.js"></script><script>window.opened=[];window.__ModuleLoader__={load(r){window.plugin=r.factory(()=>React)}};</script><script src="/client.js"></script><script>let viewer;const service={registerTab(){return()=>{}},registerFileViewer(d){viewer=d;return()=>{}},registerFileAction(){return()=>{}},openFile(scope,path){window.opened.push(path)}};window.plugin.__test.registerWorkbench(service);ReactDOM.createRoot(document.getElementById("app")).render(React.createElement(viewer.component,{scope:{sessionId:"fixture",cwd:"/ws"},path:"/ws/fixture.drawio",title:"fixture.drawio",content:'+JSON.stringify(diagram)+'}));</script></body></html>';
+const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;width:100%;overflow:hidden}#app{width:75%;height:70%;overflow:hidden}@media(max-width:600px){#app{width:100%}}</style></head><body><div id="app"></div><script src="/react.js"></script><script src="/react-dom.js"></script><script>window.opened=[];window.__ModuleLoader__={load(r){window.plugin=r.factory(()=>React)}};</script><script src="/client.js"></script><script>let viewer;const service={registerTab(){return()=>{}},registerFileViewer(d){viewer=d;return()=>{}},registerFileAction(){return()=>{}},openFile(scope,path){window.opened.push(path)},hostRouteUrl(path){return new URL(path,location.origin+"/").href}};window.plugin.__test.registerWorkbench(service);ReactDOM.createRoot(document.getElementById("app")).render(React.createElement(viewer.component,{scope:{sessionId:"fixture",cwd:"/ws"},path:location.search?"/ws/long-line.drawio":"/ws/fixture.drawio",title:location.search?"long-line.drawio":"fixture.drawio",content:location.search?undefined:'+JSON.stringify(diagram)+',largeFile:location.search?{size:174000,reason:"line"}:undefined}));</script></body></html>';
 const server=createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
   try{
-    if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return;}
+    if(req.url==='/'||req.url==='/?fallback=1'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return;}
     if(assets.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});res.end(assets.get(req.url));return;}
     const url='http://'+req.headers.host+req.url;
     if(new URL(url).pathname===SESSION_PATH){const out=await runtime.issue(new Request(url,{headers:{host:req.headers.host}}),peer);res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));return;}
-    if(req.url===WORKSPACE_ROUTE){const chunks=[];for await(const c of req)chunks.push(c);try{reply(200,await workspaceOperation(ctx,peer,JSON.parse(Buffer.concat(chunks).toString())));}catch(e){reply(e.status|| (e.code==='FS_STALE_VERSION'?409:500),{error:e.message});}return;}
+    if(new URL(url).pathname==='/sidebar/file'){const q=new URL(url).searchParams;if(req.method!=='GET'||q.get('sessionId')!=='fixture'||q.get('path')!=='/ws/long-line.drawio'){reply(403,{});return;}rawReads++;res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':Buffer.byteLength(longLineDiagram)});res.end(longLineDiagram);return;}
+    if(req.url===WORKSPACE_ROUTE){const chunks=[];for await(const c of req)chunks.push(c);try{const input=JSON.parse(Buffer.concat(chunks).toString());if(input.path==='/ws/long-line.drawio'){reply(405,{});return;}reply(200,await workspaceOperation(ctx,peer,input));}catch(e){reply(e.status|| (e.code==='FS_STALE_VERSION'?409:500),{error:e.message});}return;}
     const out=await runtime.serve({url:req.url,method:req.method,headers:req.headers});
     if(!out){res.writeHead(404);res.end();return;}
     res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));
@@ -114,4 +117,15 @@ try{
       console.log('Production client '+(mobile?'mobile Chromium emulation':'desktop Chromium')+' fixture passed');
     }catch(e){console.log(JSON.stringify({mobile,text:await page.locator('body').innerText().catch(()=>''),errors,external,diagnostics:diagnostics.slice(0,40),responses:responses.slice(0,30),frames:page.frames().map(f=>new URL(f.url()).pathname)},null,2));throw e;}finally{await context.close();}
   }
+  const fallback=await browser.newContext({viewport:{width:1280,height:900}});
+  try{
+    const page=await fallback.newPage();const beforeWrites=writes;
+    await page.goto(origin+'/?fallback=1');
+    await page.getByText('Editor nội bộ sẵn sàng',{exact:false}).waitFor({timeout:45000});
+    assert.equal(rawReads,1);assert.equal(writes,beforeWrites);
+    await page.getByText('Workspace HTTP 405',{exact:false}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Lưu',exact:true}).count(),0);
+    await page.getByRole('button',{name:'Tải bản sao',exact:true}).waitFor();
+    console.log('Long-line 405 fallback opens complete XML as copy only');
+  }finally{await fallback.close();}
 }finally{runtime.dispose();if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
