@@ -23,7 +23,8 @@
     "lib/editor-bridge.js",
     "lib/editor-host.js",
     "editor-lock.json",
-    "scripts/editor-archive.mjs"
+    "scripts/editor-archive.mjs",
+    "lib/workspace.js"
   ],
   "dsh": {
     "bundle": {
@@ -41,7 +42,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test scripts/check.mjs scripts/editor-archive.test.mjs scripts/editor-resource.test.mjs scripts/editor-bridge.test.mjs scripts/editor-host.test.mjs",
+    "test": "node --test scripts/check.mjs scripts/editor-archive.test.mjs scripts/editor-resource.test.mjs scripts/editor-bridge.test.mjs scripts/editor-host.test.mjs scripts/workspace.test.mjs",
     "editor:fetch": "node scripts/fetch-editor.mjs",
     "editor:verify": "node scripts/fetch-editor.mjs --verify",
     "editor:prepare": "node scripts/prepare-editor.mjs",
