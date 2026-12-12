@@ -109,3 +109,5 @@ Upstream pinned EditorUi creates export replies containing the incoming `message
 
 ### P08 fixture diagnostics and encoding correction
 Run 48917480788 showed the production client actually ready with no JS errors, external requests or HTTP errors. The fixture root HTML was served without a UTF-8 charset, causing Vietnamese literals to decode as Windows-1252 and the localized locator to time out. Specify UTF-8 in headers/meta, keep strict localized locators and verify the expected diagram node whether XML is compressed or uncompressed. No security relaxation or skipped checks. CI rerun pending.
+
+- CI 48917686413: UTF-8 fixture correction verified; desktop Save, Save As, compressed XML round-trip and stale-version rejection passed. Fullscreen assertion compared against an earlier canvas before the conflict banner; fixture now models a constrained host panel and checks actual expansion immediately before/after fullscreen. Mobile rerun required.

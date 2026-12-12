@@ -24,7 +24,7 @@ const fs={
 const ctx={get:k=>({fs,sessions:{get:id=>id==='fixture'?{}:undefined},sandboxPolicy:{resolve:()=>({workspaceRoot:'/ws',mode:'workspace-write'})}})[k]};
 const assets=new Map();
 for(const [route,file] of [['/react.js','../node_modules/react/umd/react.production.min.js'],['/react-dom.js','../node_modules/react-dom/umd/react-dom.production.min.js'],['/client.js','../lib/client.js']])assets.set(route,await readFile(new URL(file,import.meta.url)));
-const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,#app{margin:0;height:100%;width:100%;overflow:hidden}</style></head><body><div id="app"></div><script src="/react.js"></script><script src="/react-dom.js"></script><script>window.opened=[];window.__ModuleLoader__={load(r){window.plugin=r.factory(()=>React)}};</script><script src="/client.js"></script><script>let viewer;const service={registerTab(){return()=>{}},registerFileViewer(d){viewer=d;return()=>{}},registerFileAction(){return()=>{}},openFile(scope,path){window.opened.push(path)}};window.plugin.__test.registerWorkbench(service);ReactDOM.createRoot(document.getElementById("app")).render(React.createElement(viewer.component,{scope:{sessionId:"fixture",cwd:"/ws"},path:"/ws/fixture.drawio",title:"fixture.drawio",content:'+JSON.stringify(diagram)+'}));</script></body></html>';
+const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;width:100%;overflow:hidden}#app{width:75%;height:70%;overflow:hidden}@media(max-width:600px){#app{width:100%}}</style></head><body><div id="app"></div><script src="/react.js"></script><script src="/react-dom.js"></script><script>window.opened=[];window.__ModuleLoader__={load(r){window.plugin=r.factory(()=>React)}};</script><script src="/client.js"></script><script>let viewer;const service={registerTab(){return()=>{}},registerFileViewer(d){viewer=d;return()=>{}},registerFileAction(){return()=>{}},openFile(scope,path){window.opened.push(path)}};window.plugin.__test.registerWorkbench(service);ReactDOM.createRoot(document.getElementById("app")).render(React.createElement(viewer.component,{scope:{sessionId:"fixture",cwd:"/ws"},path:"/ws/fixture.drawio",title:"fixture.drawio",content:'+JSON.stringify(diagram)+'}));</script></body></html>';
 const server=createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
   try{
@@ -72,8 +72,13 @@ try{
         await page.getByText('Xung đột:',{exact:false}).waitFor({timeout:20000});
         assert.equal(files.get('/ws/fixture.drawio').version,'external');
       }
+      const beforeFull=await page.locator('iframe').boundingBox();
       await page.getByRole('button',{name:'Toàn màn hình',exact:true}).click();
-      const full=await page.locator('iframe').boundingBox();assert.ok(full&&full.height>=box.height-20);
+      await page.getByRole('button',{name:'Thu nhỏ',exact:true}).waitFor();
+      const full=await page.locator('iframe').boundingBox();
+      console.log(JSON.stringify({mobile,beforeFull,full,viewport:page.viewportSize()}));
+      assert.ok(full&&beforeFull&&full.height>beforeFull.height+50,'fullscreen must enlarge the canvas relative to the current constrained panel');
+      assert.ok(full.width>=page.viewportSize().width-20,'fullscreen must occupy the viewport width');
       assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
       console.log('Production client '+(mobile?'mobile Chromium emulation':'desktop Chromium')+' fixture passed');
     }catch(e){console.log(JSON.stringify({mobile,text:await page.locator('body').innerText().catch(()=>''),errors,external,diagnostics:diagnostics.slice(0,40),responses:responses.slice(0,30),frames:page.frames().map(f=>new URL(f.url()).pathname)},null,2));throw e;}finally{await context.close();}
