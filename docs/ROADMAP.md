@@ -86,16 +86,16 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 
 | ID | Task | Status |
 |---|---|---|
-| AI-01 | Prompt to diagram | Backlog |
-| AI-02 | Prompt editing | Backlog |
-| AI-03 | Diagram analysis | Backlog |
-| AI-04 | Markdown conversion | Backlog |
-| AI-05 | Mermaid conversion | Backlog |
-| AI-06 | Mindmap conversion | Backlog |
-| AI-07 | Architecture from source | Backlog |
+| AI-01 | Prompt to diagram | DSH model candidate; runtime QA pending |
+| AI-02 | Prompt editing | DSH model candidate; runtime QA pending |
+| AI-03 | Diagram analysis | DSH model candidate; runtime QA pending |
+| AI-04 | Markdown conversion | DSH model candidate; runtime QA pending |
+| AI-05 | Mermaid conversion | DSH model candidate; runtime QA pending |
+| AI-06 | Mindmap conversion | DSH model candidate; runtime QA pending |
+| AI-07 | Architecture from source | DSH model candidate; runtime QA pending |
 | AI-08 | DSH context | Backlog |
-| AI-09 | Preview proposed changes | Backlog |
-| AI-10 | Before/after diff | Backlog |
+| AI-09 | Preview proposed changes | DSH model candidate; runtime QA pending |
+| AI-10 | Before/after diff | DSH model candidate; runtime QA pending |
 
 ## P08
 
