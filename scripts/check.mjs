@@ -37,7 +37,7 @@ test('built bundle exports a DSH plugin and registers two slots', () => {
   assert.equal(registration.id, 'dsh-drawio');
   const plugin = registration.factory(id => { assert.equal(id, 'react'); return react; });
   const names = [], registrations = [];
-  plugin.apply({ slots: { inject(name, factory) { names.push(name); [...factory()]; }, register(options, component) { registrations.push({ options, component }); return () => {}; } } });
+  plugin.apply({ effect() {}, slots: { inject(name, factory) { names.push(name); [...factory()]; }, register(options, component) { registrations.push({ options, component }); return () => {}; } } });
   assert.deepEqual(names, ['main', 'sidebar.panellist']);
   assert.equal(registrations[0].options.key, 'drawio');
   assert.equal(registrations[1].options.id, 'drawio');
@@ -50,4 +50,14 @@ test('manifest and bundle layer are consistent', () => {
   assert.equal(pkg.dsh.client.platform, 'web');
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml');
   assert.match(patch, /name: dsh-drawio/);
+});
+
+test('registers a visible Better Sidebar studio tab and disposes it', () => {
+  let descriptor, disposed = false;
+  const off = api.registerWorkbench({ registerTab(value) { descriptor = value; return () => { disposed = true; }; } });
+  assert.equal(descriptor.id, 'dsh-drawio:studio');
+  assert.equal(descriptor.title, 'Drawio Studio');
+  assert.notEqual(descriptor.hidden, true);
+  assert.equal(typeof descriptor.component, 'function');
+  off(); assert.ok(disposed);
 });

@@ -35,3 +35,8 @@
 - Use explicit default export conditions for host and browser entry resolution, restore informational UI dependency edges, and use generator registration for both slots.
 - Add package-scoped arrival, materialization, apply and slot registration diagnostics; test executes both slot factories rather than merely recording injection names.
 - Connector preflight executed generated bundle and both slot factories successfully. Exact alpha.4 source tag unavailable; runtime acceptance and Node CI remain pending. Root cause is not yet confirmed.
+
+## v0.1.3 — Better Sidebar Start / More integration
+- User screenshot after v0.1.2 still lacks Drawio in the Better Sidebar workbench. Read-only inspection of the installed Better Sidebar family and Mermaid Studio confirms Start/More extension tabs use `betterSidebar.registerTab`, distinct from core `sidebar.panellist`.
+- Register a visible Drawio Studio extension tab through the optional Better Sidebar service, with lifecycle disposal; retain the core panel for other layouts. No other repositories changed.
+- Mock registration and disposal passed; real DSH runtime and CI not yet verified. POC remains online-only and download-only.
