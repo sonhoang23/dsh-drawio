@@ -97,3 +97,6 @@ Added owner-only authenticated AI catalog and one-shot proposal endpoint via doc
 
 ### P05/P06 — document menu and native read-only mode
 Fixed the generated bundle newline mismatch from CI 48917024076 (Node tests and editor browser fixture passed; build-consistency check failed). Added explicit upstream load.readOnly, workspace template loading with root-binding and confirmation, exclusive sibling duplicate, XML paste and scoped recent-file menu. No original template file is modified. All code remains in dsh-drawio. Actual DSH runtime and CI pending.
+
+### P08 — production client browser acceptance fixture
+Added browser test using actual built React client, actual pinned editor runtime, Host ticket adapter and guarded workspace API over a fake DSH fs provider. Exercises desktop and 390px touch/mobile Chromium emulation, save, Save As, stale-version rejection and full-window layout. This is not actual Android Chrome or iOS Safari and does not prove installed DSH fs version or Cloudflare compatibility. Test-only React/browser dependencies are pinned in CI; no production dependencies or additional server. Tightened read-only controls. CI results pending.

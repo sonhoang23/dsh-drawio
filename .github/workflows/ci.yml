@@ -31,6 +31,8 @@ jobs:
         run: |
           node --input-type=module -e 'import {readFileSync,appendFileSync} from "node:fs"; const lock=JSON.parse(readFileSync("editor-lock.json")); const inv=JSON.parse(readFileSync(".editor-cache/review-"+lock.sha256+"/inventory.json")); appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Draw.io archive "+inv.version+"\n\nVerified files: "+inv.files.length+"\n\nLicense candidates:\n"+inv.licenses.map(x=>"- "+x.path+" ("+x.sha256+")").join("\n")+"\n")'
       - name: Install pinned browser test driver
-        run: npm install --no-save --package-lock=false playwright-core@1.56.1
+        run: npm install --no-save --package-lock=false playwright-core@1.56.1 react@18.3.1 react-dom@18.3.1
       - name: Exercise real Draw.io in isolated Chromium fixture
         run: npm run editor:smoke
+      - name: Exercise production client with guarded workspace fixture
+        run: npm run editor:client-smoke

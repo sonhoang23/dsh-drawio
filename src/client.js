@@ -200,13 +200,13 @@ function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onT
     name.current=fileName;setLabel(fileName);loadEditor();
   }
   function newFile(){
-    if(!canDiscard())return;
+    if(readOnlyRef.current||!canDiscard())return;
     fileEpoch.current++;replaceDoc(blank(),'diagram.drawio');setStatus('Sơ đồ mới');
   }
   async function openFile(event){
     const file=event.target.files&&event.target.files[0];
     event.target.value='';
-    if(!file||!canDiscard())return;
+    if(readOnlyRef.current||!file||!canDiscard())return;
     if(file.size>LIMIT){setError('Tệp quá 8 MiB');return;}
     const request=++fileEpoch.current,epoch=docEpoch.current;
     try{
@@ -438,7 +438,7 @@ function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onT
     const old=document.body.style.overflow;document.body.style.overflow='hidden';
     return()=>{document.body.style.overflow=old;};
   },[expanded]);
-  React.useEffect(()=>{onToolbarState?.({modes:false,mode:'edit',dirty,editable:!!workspace,saveState});},[dirty,saveState]);
+  React.useEffect(()=>{onToolbarState?.({modes:false,mode:'edit',dirty,editable:!!workspace&&!readOnly,saveState});},[dirty,saveState,readOnly]);
   React.useEffect(()=>{if(!workspace)return;onToolbarControls?.({setMode(){},save(){saveRef.current?.();}});return()=>onToolbarControls?.(null);},[]);
   return h('section',{ref:rootEl,style:{display:'flex',flexDirection:'column',width:'100%',height:'100%',minWidth:0,minHeight:0,background:prefs.theme==='dark'?'#181b20':'#fff',color:prefs.theme==='dark'?'#e8edf4':'#17212c',fontFamily:'system-ui,sans-serif',...(expanded?{position:'fixed',inset:0,width:'100vw',height:'100dvh',zIndex:2147483000}: {})}},
     h('header',{style:{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',padding:6,borderBottom:'1px solid #dbe1e9',flexShrink:0}},

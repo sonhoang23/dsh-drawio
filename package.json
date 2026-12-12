@@ -47,7 +47,8 @@
     "editor:fetch": "node scripts/fetch-editor.mjs",
     "editor:verify": "node scripts/fetch-editor.mjs --verify",
     "editor:prepare": "node scripts/prepare-editor.mjs",
-    "editor:smoke": "node scripts/editor-browser-smoke.mjs"
+    "editor:smoke": "node scripts/editor-browser-smoke.mjs",
+    "editor:client-smoke": "node scripts/client-browser-smoke.mjs"
   },
   "engines": {
     "node": ">=22"

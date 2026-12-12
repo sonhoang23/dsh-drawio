@@ -1,0 +1,75 @@
+// End-to-end production client + upstream runtime on a CI-only DSH contract fixture.
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { createLocalRuntime,SESSION_PATH } from '../lib/editor-host.js';
+import { workspaceOperation,WORKSPACE_ROUTE } from '../lib/workspace.js';
+const lock=JSON.parse(await readFile(new URL('../editor-lock.json',import.meta.url),'utf8'));
+const war=await readFile(new URL('../.editor-cache/draw.war',import.meta.url));
+const runtime=createLocalRuntime({lock,loadArchive:async()=>war});
+const peer={principal:{kind:'owner'},signal:new AbortController().signal};
+const diagram='<mxfile><diagram id="fixture" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="DSH_TEST_NODE" vertex="1" parent="1"><mxGeometry x="20" y="20" width="100" height="40" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>';
+const files=new Map([['/ws',{type:'directory'}],['/ws/fixture.drawio',{type:'file',xml:diagram,version:'v1'}]]);
+let writes=0;
+const fs={
+  resolve:async(p,{cwd='/ws'}={})=>({targetKey:p.startsWith('/')?p:cwd+'/'+p}),
+  stat:async t=>files.get(t.targetKey),lstat:async p=>files.get(p),
+  contains:(a,b)=>b.targetKey.startsWith(a.targetKey+'/'),
+  readBytes:async t=>Buffer.from(files.get(t.targetKey).xml),
+  writeBytes:async(t,b,g)=>{const f=files.get(t.targetKey);if(g.kind==='createIfAbsent'?!!f:!f||g.version!==f.version)throw Object.assign(Error('stale'),{code:'FS_STALE_VERSION'});writes++;const version='v'+(writes+1);files.set(t.targetKey,{type:'file',xml:b.toString(),version});return {version};}
+};
+const ctx={get:k=>({fs,sessions:{get:id=>id==='fixture'?{}:undefined},sandboxPolicy:{resolve:()=>({workspaceRoot:'/ws',mode:'workspace-write'})}})[k]};
+const assets=new Map();
+for(const [route,file] of [['/react.js','../node_modules/react/umd/react.production.min.js'],['/react-dom.js','../node_modules/react-dom/umd/react-dom.production.min.js'],['/client.js','../lib/client.js']])assets.set(route,await readFile(new URL(file,import.meta.url)));
+const html='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,#app{margin:0;height:100%;width:100%;overflow:hidden}</style></head><body><div id="app"></div><script src="/react.js"></script><script src="/react-dom.js"></script><script>window.opened=[];window.__ModuleLoader__={load(r){window.plugin=r.factory(()=>React)}};</script><script src="/client.js"></script><script>let viewer;const service={registerTab(){return()=>{}},registerFileViewer(d){viewer=d;return()=>{}},registerFileAction(){return()=>{}},openFile(scope,path){window.opened.push(path)}};window.plugin.__test.registerWorkbench(service);ReactDOM.createRoot(document.getElementById("app")).render(React.createElement(viewer.component,{scope:{sessionId:"fixture",cwd:"/ws"},path:"/ws/fixture.drawio",title:"fixture.drawio",content:'+JSON.stringify(diagram)+'}));</script></body></html>';
+const server=createServer(async(req,res)=>{
+  const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
+  try{
+    if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;}
+    if(assets.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript'});res.end(assets.get(req.url));return;}
+    const url='http://'+req.headers.host+req.url;
+    if(new URL(url).pathname===SESSION_PATH){const out=await runtime.issue(new Request(url,{headers:{host:req.headers.host}}),peer);res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));return;}
+    if(req.url===WORKSPACE_ROUTE){const chunks=[];for await(const c of req)chunks.push(c);try{reply(200,await workspaceOperation(ctx,peer,JSON.parse(Buffer.concat(chunks).toString())));}catch(e){reply(e.status|| (e.code==='FS_STALE_VERSION'?409:500),{error:e.message});}return;}
+    const out=await runtime.serve({url:req.url,method:req.method,headers:req.headers});
+    if(!out){res.writeHead(404);res.end();return;}
+    res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));
+  }catch(e){reply(500,{error:String(e)});}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+const origin='http://127.0.0.1:'+server.address().port;
+let browser;
+try{
+  browser=await chromium.launch({headless:true,executablePath:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim(),args:['--no-sandbox']});
+  for(const mobile of [false,true]){
+    const context=await browser.newContext(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}:{viewport:{width:1280,height:900}});
+    const page=await context.newPage(),errors=[],external=[];
+    page.on('pageerror',e=>errors.push(String(e)));
+    page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?'fixture-copy.drawio':undefined);});
+    await page.route('**/*',r=>{const u=r.request().url();if(u.startsWith(origin+'/')||u.startsWith('data:')||u.startsWith('blob:'))return r.continue();external.push(u);return r.abort();});
+    try{
+      await page.goto(origin);
+      await page.getByText('Editor nội bộ sẵn sàng',{exact:false}).waitFor({timeout:45000});
+      const count=writes;
+      await page.getByRole('button',{name:'Lưu',exact:true}).click();
+      await page.waitForFunction(()=>document.body.innerText.includes('Đã lưu workspace'),{},{timeout:20000});
+      assert.equal(writes,count+1);
+      assert.match(files.get('/ws/fixture.drawio').xml,/DSH_TEST_NODE/);
+      const box=await page.locator('iframe').boundingBox();assert.ok(box&&box.height>200&&box.width>200);
+      if(!mobile){
+        await page.getByRole('button',{name:'Save As',exact:true}).click();
+        await page.waitForFunction(()=>window.opened.includes('fixture-copy.drawio'),{},{timeout:20000});
+        assert.ok(files.has('/ws/fixture-copy.drawio'));
+        files.set('/ws/fixture.drawio',{type:'file',xml:diagram,version:'external'});
+        await page.getByRole('button',{name:'Lưu',exact:true}).click();
+        await page.getByText('Xung đột:',{exact:false}).waitFor({timeout:20000});
+        assert.equal(files.get('/ws/fixture.drawio').version,'external');
+      }
+      await page.getByRole('button',{name:'Toàn màn hình',exact:true}).click();
+      const full=await page.locator('iframe').boundingBox();assert.ok(full&&full.height>=box.height-20);
+      assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+      console.log('Production client '+(mobile?'mobile Chromium emulation':'desktop Chromium')+' fixture passed');
+    }finally{await context.close();}
+  }
+}finally{runtime.dispose();if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
