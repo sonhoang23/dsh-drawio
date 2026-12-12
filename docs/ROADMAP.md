@@ -42,11 +42,11 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | UI-03 | Minimal toolbar | Compact controls candidate |
 | UI-04 | Fullscreen | Full-window mode candidate |
 | UI-05 | Collapsible inspectors | Format inspector preference candidate |
-| UI-06 | Remember viewport/page | Session-scoped scale and page-index restore from supported events; pure pan/page-switch event coverage pending |
+| UI-06 | Remember viewport/page | Session-scoped pan/scale/page observer and restore candidate, pinned upstream hook; real runtime QA pending |
 | UI-07 | Keyboard shortcuts | Parent keyboard shortcut candidate |
 | UI-08 | Filename/save status | Save status candidate |
 | UI-09 | Persist preferences | Local preferences candidate |
-| UI-10 | Split-panel sizing | Backlog |
+| UI-10 | Split-panel sizing | Adjustable document tools panel height; native Shapes splitter retained |
 
 ## P05
 
@@ -54,10 +54,10 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 |---|---|---|
 | MOB-01 | Maximize canvas | Full-window candidate |
 | MOB-02 | Touch toolbar | 44px controls and scrollable mobile toolbar candidate |
-| MOB-03 | Shapes bottom sheet if upstream supports | Backlog |
+| MOB-03 | Shapes bottom sheet if upstream supports | Native shape picker quick action candidate instead of separate sheet |
 | MOB-04 | Collapsible format inspector | Inspector preference candidate |
 | MOB-05 | Pinch/pan | Backlog |
-| MOB-06 | Tap to add node | Backlog |
+| MOB-06 | Tap to add node | Native shape picker exposed through touch toolbar; device QA pending |
 | MOB-07 | Touch connections | Backlog |
 | MOB-08 | Long press | Backlog |
 | MOB-09 | Accessible save | Save controls candidate |
@@ -80,7 +80,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | DOC-09 | XML export | Export candidate; browser QA pending |
 | DOC-10 | Copy image | Export candidate; browser QA pending |
 | DOC-11 | Export to workspace | Guarded exclusive PNG and strict passive SVG candidates; PDF workspace pending |
-| DOC-12 | Custom shapes | Backlog |
+| DOC-12 | Custom shapes | Native createShape/editShape XML actions exposed; library persistence not claimed |
 
 ## P07
 

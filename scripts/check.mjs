@@ -152,3 +152,8 @@ test('multi-page raster PDF has ordered page objects and correct xref',()=>{
   assert.throws(()=>api.pdfFromPages([]));
   assert.equal(api.imageSiblingPath('folder/a.drawio','image','svg'),'folder/image.svg');
 });
+
+test('viewport metadata includes bounded finite scroll coordinates',()=>{
+  const view=api.validView({scale:1,currentPage:2,scroll:{x:-50,y:125}});assert.equal(view.scroll.x,-50);assert.equal(view.scroll.y,125);
+  assert.equal(api.validView({scale:1,currentPage:2,scroll:{x:Infinity,y:1}}).scroll,undefined);
+});
