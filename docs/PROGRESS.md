@@ -51,3 +51,6 @@ Implemented explicit archive acquisition and verification using GitHub release a
 - Added bounded ZIP/WAR parser, traversal/alias/symlink/overlap rejection, per-entry CRC verification and SHA-256 pin verification before extraction. Review-only staging preserves assets and generates a digest and license-candidate inventory; no route or activation yet.
 - Previous checkpoint CI succeeded (48912428006); release metadata matches lock. New archive regression tests added; JavaScript syntax and exact browser bundle reconstruction checked before commit. New Node CI results must be checked separately.
 - Actual WAR staging, complete third-party license review, sandbox transport and DSH runtime acceptance remain pending. ENG-03/07 and SEC-01 partially implemented; no task marked complete prematurely.
+
+### P02 — real upstream artifact verification in CI
+Added a separate push-only CI job that fetches the pinned WAR, runs bounded staging, prints license candidates, and retains only the inventory as a short-lived artifact. The actual archive and extracted editor are not uploaded or served. Results pending until this workflow completes.
