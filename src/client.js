@@ -153,6 +153,9 @@ function siblingPath(path,input){const p=path.replace(/\\/g,'/');const i=p.lastI
 const draftCache=new Map(), recentDiagrams=new Map();
 const DRAFT_LIMIT=8, RECENT_LIMIT=12;
 const viewportCache=new Map();
+function validView(data){return Number.isFinite(data?.scale)&&data.scale>=0.05&&data.scale<=8&&Number.isSafeInteger(data.currentPage)&&data.currentPage>=0&&data.currentPage<10000?{scale:data.scale,page:data.currentPage}:null;}
+function viewState(key){if(!key)return null;if(viewportCache.has(key))return viewportCache.get(key);try{const v=JSON.parse(sessionStore()?.getItem('dsh-drawio:view:'+key)||'null');return v?validView({scale:v.scale,currentPage:v.page}):null;}catch{return null;}}
+function rememberView(key,data){const v=validView(data);if(!key||!v)return;boundedSet(viewportCache,key,v,RECENT_LIMIT);try{sessionStore()?.setItem('dsh-drawio:view:'+key,JSON.stringify(v));}catch{}}
 function draftKey(scope,path){return 'dsh-drawio:draft:'+JSON.stringify([scope?.sessionId,path]);}
 function boundedSet(map,key,value,max){map.delete(key);map.set(key,value);while(map.size>max)map.delete(map.keys().next().value);}
 function getDraft(key,storage){
@@ -197,17 +200,25 @@ async function aiRequest(input,signal){
   const r=await fetch('/dsh-drawio/ai',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal});
   const data=await r.json().catch(()=>null);if(!r.ok||!data)throw Error(data?.error||('AI HTTP '+r.status));return data;
 }
-function AiPanel({current,apply,close}){
+function AiPanel({current,apply,close,scope}){
   const [models,setModels]=React.useState([]),[model,setModel]=React.useState(''),[operation,setOperation]=React.useState('generate'),[prompt,setPrompt]=React.useState('');
   const [visual,setVisual]=React.useState(false),[result,setResult]=React.useState(null),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false);
-  const request=React.useRef(null),before=React.useRef('');
-  React.useEffect(()=>{const c=new AbortController();aiRequest({action:'catalog'},c.signal).then(r=>{setModels(r.models||[]);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>{c.abort();request.current?.abort();};},[]);
+  const request=React.useRef(null),before=React.useRef(''),contextRequest=React.useRef(null);
+  const [sessionContext,setSessionContext]=React.useState(''),[contextBusy,setContextBusy]=React.useState(false),[contextOpen,setContextOpen]=React.useState(false);
+  React.useEffect(()=>{const c=new AbortController();aiRequest({action:'catalog'},c.signal).then(r=>{setModels(r.models||[]);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>{c.abort();request.current?.abort();contextRequest.current?.abort();};},[]);
+  async function loadContext(){
+    if(!scope?.sessionId||contextBusy||busy)return;
+    const c=new AbortController();contextRequest.current=c;setContextBusy(true);setError('');
+    try{const r=await aiRequest({action:'context',sessionId:scope.sessionId},c.signal);if(!c.signal.aborted){setSessionContext(typeof r.context==='string'?r.context:'');setContextOpen(true);}}
+    catch(e){if(!c.signal.aborted)setError(e.message);}
+    finally{if(!c.signal.aborted)setContextBusy(false);}
+  }
   async function generate(){
-    if(busy||!model||!prompt.trim())return;
+    if(busy||contextBusy||!model||!prompt.trim())return;
     const [provider,id]=JSON.parse(model),context=['edit','analyze'].includes(operation)?current():'';
-    if(!window.confirm('Gửi yêu cầu'+(context?' và XML sơ đồ hiện tại':'')+' tới model '+id+' qua nhà cung cấp '+provider+'? Không tự động ghi workspace.'))return;
+    if(!window.confirm('Gửi yêu cầu'+(context?' và XML sơ đồ hiện tại':'')+(sessionContext?' cùng ngữ cảnh DSH đã xem trước':'')+' tới model '+id+' qua nhà cung cấp '+provider+'? Không tự động ghi workspace.'))return;
     const c=new AbortController();request.current=c;before.current=current();setBusy(true);setError('');setResult(null);setVisual(false);
-    try{const r=await aiRequest({action:operation,provider,model:id,prompt,xml:context,consent:true},c.signal);if(!c.signal.aborted)setResult(r);}
+    try{const r=await aiRequest({action:operation,provider,model:id,prompt,xml:context,sessionContext,consent:true},c.signal);if(!c.signal.aborted)setResult(r);}
     catch(e){if(!c.signal.aborted)setError(e.message);}
     finally{if(!c.signal.aborted)setBusy(false);}
   }
@@ -216,6 +227,8 @@ function AiPanel({current,apply,close}){
       h('select',{value:model,onChange:e=>setModel(e.target.value),style:{maxWidth:'100%'}},h('option',{value:''},'Chọn model DSH'),models.map(m=>h('option',{key:JSON.stringify([m.provider,m.id]),value:JSON.stringify([m.provider,m.id])},m.name+' · '+m.provider))),
       h('select',{value:operation,onChange:e=>setOperation(e.target.value)},[['generate','Tạo sơ đồ'],['edit','Chỉnh sửa'],['analyze','Phân tích'],['markdown','Markdown'],['mermaid','Mermaid'],['mindmap','Mindmap'],['architecture','Kiến trúc từ mã nguồn']].map(([id,label])=>h('option',{key:id,value:id},label)))),
     h('textarea',{value:prompt,onChange:e=>setPrompt(e.target.value),placeholder:'Nhập yêu cầu hoặc dán nguồn cần chuyển đổi',rows:3,style:{width:'100%',boxSizing:'border-box'}}),
+    scope?.sessionId?h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},btn(contextBusy?'Đang đọc ngữ cảnh…':'Lấy ngữ cảnh phiên DSH',loadContext),contextOpen?btn('Xóa ngữ cảnh',()=>{setSessionContext('');setContextOpen(false);}):null):null,
+    contextOpen?h('div',{style:{display:'grid',gap:4}},h('label',null,'Ngữ cảnh gần đây — kiểm tra, chỉnh sửa hoặc xóa trước khi gửi model'),h('textarea',{value:sessionContext,onChange:e=>setSessionContext(e.target.value),maxLength:24576,rows:5,style:{width:'100%',boxSizing:'border-box'},placeholder:'Không có nội dung hội thoại phù hợp'})):null,
     h('div',null,btn(busy?'Đang xử lý…':'Tạo đề xuất',generate),busy?btn('Hủy',()=>{request.current?.abort();setBusy(false);}):null),
     error?h('div',{role:'alert'},error):null,
     result?h('div',null,h('strong',null,result.kind==='analysis'?'Phân tích':'Xem trước XML đề xuất'),
@@ -267,7 +280,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
   function loadEditor(){
     if(!ready.current)return;
     clearPending();loading.current=true;
-    const view=key?viewportCache.get(key):null;
+    const view=viewState(key);
     if(!send({action:'load',xml:xml.current,title:name.current,autosave:1,...(view?{scale:view.scale}:{fit:1}),zoomEvents:true,readOnly:readOnlyRef.current}))loading.current=false;
   }
   function canDiscard(){
@@ -416,11 +429,12 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
       if(!l.accepted||!port.current||!ready.current)return;
       if(data.event==='load'){
         loading.current=false;
+        if(!data.error)rememberView(key,data);
         if(data.error){setError('Editor không tải được XML.');return;}
         setStatus('Editor nội bộ sẵn sàng');return;
       }
       if(loading.current)return;
-      if(data.event==='fit')return;
+      if(data.event==='fit'){rememberView(key,data);return;}
       if(data.event==='template'){
         const request=templateRequest.current;
         if(!request||data.message?.dshRequestId!==request.id)return;
@@ -428,10 +442,11 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
         if(readOnlyRef.current||request.epoch!==docEpoch.current||request.prior!==xml.current||saving.current||pending.current||!validXml(data.xml)){setError('Mẫu không hợp lệ hoặc sơ đồ đã thay đổi');return;}
         if(window.confirm('Nạp mẫu Draw.io vào bản nháp hiện tại?')){docEpoch.current++;updateXml(data.xml,true);loadEditor();setDocuments(false);setStatus('Đã nạp mẫu Draw.io');}return;
       }
-      if(data.event==='zoom'){if(key&&Number.isFinite(data.scale)&&data.scale>=0.05&&data.scale<=8)boundedSet(viewportCache,key,{scale:data.scale},RECENT_LIMIT);return;}
+      if(data.event==='zoom'){rememberView(key,data);return;}
       if(data.event==='autosave'){
         if(readOnlyRef.current)return;
         if(typeof data.xml==='string'&&data.xml!==xml.current&&updateXml(data.xml,true)){
+          rememberView(key,data);
           setStatus(workspace?'Có thay đổi chưa lưu':'Có thay đổi chưa tải về');
           if(workspace&&autoRef.current){clearTimeout(autoTimer.current);autoTimer.current=setTimeout(()=>{if(autoRef.current&&modified.current)saveRef.current?.();},1800);}
         }
@@ -441,6 +456,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
         const request=pending.current;
         if(!request||request.epoch!==docEpoch.current||request.id!==data.message?.dshRequestId||request.format!==data.format||!['image','copyImage','workspacePng','thumbnail','pdf'].includes(request.mode))return;
         clearPending();
+        rememberView(key,data);
         try{
           const blob=imageBlob(data.format,data.data);
           if(request.mode==='pdf'){
@@ -498,7 +514,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
         if(!response.ok)throw Error(response.status===503?'Chưa có bản Draw.io nội bộ. Trong thư mục plugin, chạy npm run editor:fetch rồi thử lại.':'DSH chưa cấp được phiên editor ('+response.status+').');
         const data=await response.json();
         const nonce=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
-        const p=prefsRef.current,theme=p.theme==='auto'?hostTheme():p.theme;editorThemeRef.current=theme;const src=localUrl(data.prefix,nonce)+'&lang='+p.lang+'&dark='+(theme==='dark'?'1':'0')+(p.compact?'&format=0':'');
+        const p=prefsRef.current,theme=p.theme==='auto'?hostTheme():p.theme;editorThemeRef.current=theme;const src=localUrl(data.prefix,nonce)+'&lang='+p.lang+'&dark='+(theme==='dark'?'1':'0')+(p.compact?'&format=0':'')+(viewState(key)?'&page='+viewState(key).page:'');
         if(!alive||life.current.invalid)return;
         const current={nonce,src};sessionRef.current=current;setSession(current);
       }catch(e){
@@ -568,7 +584,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
       !readOnly?h('textarea',{value:paste,onChange:e=>setPaste(e.target.value),rows:3,placeholder:'Dán XML Draw.io từ clipboard',style:{width:'100%',boxSizing:'border-box'}}):null,
       !readOnly?btn('Nhập XML',importClipboard):null,
       (workspace?.scope||scope)&&service?h('div',null,h('strong',null,'Sơ đồ gần đây'),[...recentDiagrams.values()].filter(r=>r.scope.sessionId===(workspace?.scope||scope).sessionId).reverse().map(r=>h('div',{key:r.path},btn(r.path,()=>service.openFile?.(r.scope,r.path))))):null):null,
-    aiOpen&&!readOnly?h(AiPanel,{current:()=>xml.current,apply:next=>{if(loading.current||pending.current||saving.current){setError('Editor đang xử lý');return;}docEpoch.current++;updateXml(next,true);loadEditor();setStatus('Đã áp dụng đề xuất vào bản nháp');},close:()=>setAiOpen(false)}):null,
+    aiOpen&&!readOnly?h(AiPanel,{scope:workspace?.scope||scope,current:()=>xml.current,apply:next=>{if(loading.current||pending.current||saving.current){setError('Editor đang xử lý');return;}docEpoch.current++;updateXml(next,true);loadEditor();setStatus('Đã áp dụng đề xuất vào bản nháp');},close:()=>setAiOpen(false)}):null,
     exportMenu?h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,padding:6}},btn('PNG',()=>exportImage('png')),btn('SVG',()=>exportImage('svg')),btn('Copy PNG',()=>exportImage('png',true)),btn('PDF A4',()=>exportImage('png',false,'pdf')),workspace&&!readOnly?btn('PNG vào workspace',exportWorkspacePng):null,btn('XML',saveDownload)):null,
     settings?h('div',{style:{display:'flex',flexWrap:'wrap',gap:8,padding:8,alignItems:'center',fontSize:13}},
       h('label',null,'Language ',h('select',{value:prefs.lang,onChange:e=>changePrefs({...prefs,lang:e.target.value})},h('option',{value:'vi'},'Tiếng Việt'),h('option',{value:'en'},'English'))),
@@ -659,4 +675,4 @@ exports.name = 'dsh-drawio';
 exports.inject = ['slots'];
 exports.apply = apply;
 exports.PANEL_ID = PANEL_ID;
-exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };
+exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, validView, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };

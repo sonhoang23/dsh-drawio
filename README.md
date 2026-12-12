@@ -58,3 +58,6 @@ For compatible DSH Hosts with native fs.writeBytes and a live workspace-write se
 - **Tài liệu → Ảnh xem trước** renders a current-page preview on demand. **Mẫu Draw.io** uses the pinned editor's built-in chooser; availability depends on local assets.
 - **Cài đặt → Theme → Theo DSH** follows DSH's resolved theme. Dirty editor reloads are deferred to protect changes.
 - The AI compare button opens two isolated read-only previews; the proposal is not saved until explicitly applied and saved.
+
+- **AI → Lấy ngữ cảnh phiên DSH** fetches up to six recent user/assistant text messages from the current live session, shows editable text, and only passes it to the chosen provider after consent. No system messages or tool results.
+- Workspace view restoration remembers the last observed page index and zoom within the browser session. Pure pan or page changes that emit no supported event are not captured.

@@ -42,7 +42,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | UI-03 | Minimal toolbar | Compact controls candidate |
 | UI-04 | Fullscreen | Full-window mode candidate |
 | UI-05 | Collapsible inspectors | Format inspector preference candidate |
-| UI-06 | Remember viewport/page | Session zoom restore candidate; page/pan pending |
+| UI-06 | Remember viewport/page | Session-scoped scale and page-index restore from supported events; pure pan/page-switch event coverage pending |
 | UI-07 | Keyboard shortcuts | Parent keyboard shortcut candidate |
 | UI-08 | Filename/save status | Save status candidate |
 | UI-09 | Persist preferences | Local preferences candidate |
@@ -93,7 +93,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | AI-05 | Mermaid conversion | DSH model candidate; runtime QA pending |
 | AI-06 | Mindmap conversion | DSH model candidate; runtime QA pending |
 | AI-07 | Architecture from source | DSH model candidate; runtime QA pending |
-| AI-08 | DSH context | Backlog |
+| AI-08 | DSH context | Owner-only live session text retrieval with editable preview and explicit consent candidate |
 | AI-09 | Preview proposed changes | DSH model candidate; runtime QA pending |
 | AI-10 | Before/after diff | Isolated read-only side-by-side previews candidate; runtime QA pending |
 

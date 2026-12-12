@@ -136,3 +136,9 @@ test('PNG sibling filenames reject path separators and device names',()=>{
   assert.equal(api.pngSiblingPath('folder/a.drawio','preview'),'folder/preview.png');
   for(const name of ['../outside','CON','a/b','a\\b',''])assert.throws(()=>api.pngSiblingPath('a.drawio',name));
 });
+
+test('viewport capture only accepts finite scale and bounded zero-based page',()=>{
+  const view=api.validView({scale:1.25,currentPage:2});
+  assert.equal(view.scale,1.25);assert.equal(view.page,2);
+  for(const data of [{scale:Infinity,currentPage:0},{scale:1,currentPage:-1},{scale:0,currentPage:0},{scale:1,currentPage:1.5}])assert.equal(api.validView(data),null);
+});

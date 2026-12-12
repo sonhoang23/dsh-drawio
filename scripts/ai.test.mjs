@@ -16,3 +16,19 @@ test('rejects invalid XML and truncated output; analysis remains plain text',asy
   await assert.rejects(fixture(xml,'max-tokens').run({}),/incomplete/);
   assert.equal((await fixture('Analysis').run({action:'analyze',xml})).kind,'analysis');
 });
+
+test('session context is owner-only, live-session scoped, filtered, and does not call LLM',async()=>{
+  const messages=[
+    {role:'system',content:[{type:'text',text:'SECRET SYSTEM'}]},
+    {role:'user',source:{kind:'injected'},content:[{type:'text',text:'SECRET INJECTED'}]},
+    {role:'user',source:{kind:'user'},content:[{type:'text',text:'Design a flowchart'},{type:'image',data:'SECRET IMAGE'}]},
+    {role:'assistant',content:[{type:'text',text:'Three stages'},{type:'tool-call',input:'SECRET TOOL'}]},
+    {role:'user',content:[{type:'tool-result',content:'SECRET RESULT'}]}
+  ];
+  const ctx={get:k=>k==='sessions'?{get:id=>id==='live'?{deriveMessages:()=>messages}:null}:null};
+  const result=await aiOperation(ctx,peer,{action:'context',sessionId:'live'});
+  assert.match(result.context,/Design a flowchart/);assert.match(result.context,/Three stages/);assert.doesNotMatch(result.context,/SECRET/);
+  await assert.rejects(aiOperation(ctx,{principal:{kind:'viewer'}},{action:'context',sessionId:'live'}),/Owner/);
+  await assert.rejects(aiOperation(ctx,peer,{action:'context',sessionId:'other'}),/unavailable/);
+  await assert.rejects(fixture().run({sessionContext:'x'.repeat(25000)}),/context exceeds/);
+});
