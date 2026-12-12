@@ -1,6 +1,6 @@
 {
   "name": "dsh-drawio",
-  "version": "0.2.0-alpha.10",
+  "version": "0.2.0-alpha.11",
   "private": true,
   "description": "Independent local Draw.io integration for DSH",
   "type": "module",
@@ -22,6 +22,7 @@
     "lib/editor-resource.js",
     "lib/editor-bridge.js",
     "lib/editor-host.js",
+    "lib/session-route.js",
     "editor-lock.json",
     "scripts/editor-archive.mjs",
     "lib/workspace.js",
@@ -44,7 +45,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test scripts/check.mjs scripts/editor-archive.test.mjs scripts/editor-resource.test.mjs scripts/editor-bridge.test.mjs scripts/editor-host.test.mjs scripts/workspace.test.mjs scripts/ai.test.mjs",
+    "test": "node --test scripts/check.mjs scripts/editor-archive.test.mjs scripts/editor-resource.test.mjs scripts/editor-bridge.test.mjs scripts/editor-host.test.mjs scripts/session-route.test.mjs scripts/workspace.test.mjs scripts/ai.test.mjs",
     "editor:fetch": "node scripts/fetch-editor.mjs",
     "editor:verify": "node scripts/fetch-editor.mjs --verify",
     "editor:prepare": "node scripts/prepare-editor.mjs",

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { createLocalRuntime,SESSION_PATH } from '../lib/editor-host.js';
-import { workspaceOperation,WORKSPACE_ROUTE } from '../lib/workspace.js';
+import { WORKSPACE_ROUTE } from '../lib/workspace.js';
+import { sessionHandler } from '../lib/session-route.js';
 const lock=JSON.parse(await readFile(new URL('../editor-lock.json',import.meta.url),'utf8'));
 const war=await readFile(new URL('../.editor-cache/draw.war',import.meta.url));
 const runtime=createLocalRuntime({lock,loadArchive:async()=>war});
@@ -33,9 +34,14 @@ const server=createServer(async(req,res)=>{
     if(req.url==='/'||req.url==='/?fallback=1'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return;}
     if(assets.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});res.end(assets.get(req.url));return;}
     const url='http://'+req.headers.host+req.url;
-    if(new URL(url).pathname===SESSION_PATH){const out=await runtime.issue(new Request(url,{headers:{host:req.headers.host}}),peer);res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));return;}
+    if(new URL(url).pathname===SESSION_PATH){
+      // Model an installed Host where the separate workspace route is absent.
+      // In the fallback-only browser scenario, the POST route is unavailable.
+      if(req.method==='POST'&&req.headers.referer?.includes('fallback=1')){res.writeHead(405);res.end();return;}
+      await sessionHandler(ctx,async()=>runtime,req,res,peer);return;
+    }
     if(new URL(url).pathname==='/sidebar/file'){const q=new URL(url).searchParams;if(req.method!=='GET'||q.get('sessionId')!=='fixture'||q.get('path')!=='/ws/long-line.drawio'){reply(403,{});return;}rawReads++;res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':Buffer.byteLength(longLineDiagram)});res.end(longLineDiagram);return;}
-    if(req.url===WORKSPACE_ROUTE){const chunks=[];for await(const c of req)chunks.push(c);try{const input=JSON.parse(Buffer.concat(chunks).toString());if(input.path==='/ws/long-line.drawio'){reply(405,{});return;}reply(200,await workspaceOperation(ctx,peer,input));}catch(e){reply(e.status|| (e.code==='FS_STALE_VERSION'?409:500),{error:e.message});}return;}
+    if(req.url===WORKSPACE_ROUTE){res.writeHead(req.method==='POST'?405:404);res.end();return;}
     const out=await runtime.serve({url:req.url,method:req.method,headers:req.headers});
     if(!out){res.writeHead(404);res.end();return;}
     res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));

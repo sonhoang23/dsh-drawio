@@ -37,3 +37,6 @@ The v0.2.0-alpha.1 client uses only the authenticated local session path; the re
 
 ## P03 guarded filesystem backend
 Use DSH fs service, not Better Sidebar mtime write route. Require admitted owner Peer and live session, derive root/policy server-side, reject traversal/symlink components and canonical escapes. `writeBytes` always receives createIfAbsent or replaceIfVersion, plus workspace-write sandbox policy; no unconditional write. Read obtains stable version around bounded UTF-8 read. Missing or read-only capability fails closed. Native provider owns atomicity and external concurrency semantics. No credentials cross the editor bridge. Host XML root/DTD and byte validation is a preliminary admission check; browser additionally parses XML.
+
+### Alpha.11 authenticated shared endpoint
+GET/HEAD and POST on the established runtime-session URL are dispatched by one authenticated Host handler; only GET/HEAD issue static editor tickets and POST delegates to the existing owner-only versioned workspace handler. The legacy workspace POST remains registered. The static-ticket middleware is unchanged and cannot carry workspace requests. HTTP response marker distinguishes the plugin handler from an empty Host fallback. Browser-only copy remains fail-closed when guarded read is unavailable.
