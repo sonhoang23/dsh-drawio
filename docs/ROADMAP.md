@@ -139,7 +139,7 @@ Dependency: ST-01–04 → initial ST-09 acceptance → ST-05–07 → ST-08. No
 | STX-03 | Semantic palette, uniform, keep colors, colors only; font hierarchy | Candidate |
 | STX-04 | Right inspector and mobile sheet | Candidate |
 | STX-05 | Preset thumbnails | Candidate |
-| STX-06 | Debounced automatic snapshot preview | Candidate; actual raster render in compare view |
+| STX-06 | Debounced automatic raster preview | Candidate; inspector thumbnail and compare view |
 | STX-07 | Canvas-only before/after | Candidate; native PNG snapshots |
 | STX-08 | Synchronized zoom/pan/page and fullscreen comparison | Candidate zoom/pan/current page; fullscreen uses Studio |
 | STX-09 | Mobile sheet | Candidate |

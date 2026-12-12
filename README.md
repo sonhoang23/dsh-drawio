@@ -84,3 +84,5 @@ Advanced preset tools support personal palettes, named favorites, JSON portabili
 
 ### P10 — Style Inspector (alpha.16 candidate)
 Style opens a right inspector or a compact mobile bottom panel. Choose presets from visual cards, customize properties and manage personal presets in separate tabs. Semantic (default), Uniform, Keep Colors and Colors Only modes are available. Automatic preview computes a detached snapshot; use **Xem trước** for the native PNG comparison (no visible editor chrome), zoom/pan together, then apply explicitly. Layout is under Tools. Real browser QA pending.
+
+Alpha.17 adds automatic actual raster preview in the inspector with debounce and invalidation of obsolete replies; comparison has its own synchronized zoom/scroll (not the exact live editor viewport). No external renderer or automatic workspace writes.
