@@ -85,3 +85,6 @@ Workspace viewer obtains a native versioned snapshot; Save, editor Save, Save As
 
 ### P03 recovery and P04/P05 shell improvements
 Added bounded per-session/path in-memory draft recovery, optional browser sessionStorage recovery across reload, stale-version draft download rather than adopting a fresh baseline, and recent-file registry. Added full-window mode, 44px controls, preference panel with persisted editor locale/theme and format inspector visibility, and parent Ctrl/Cmd+S. Workspace recovery is not a guaranteed crash-safe disk journal; native close veto and real mobile gestures remain pending. Editor translations use pinned upstream locale parameters; parent UI is still Vietnamese. DSH real runtime tests and CI pending.
+
+### P06 — upstream image exports and keyboard isolation
+Exposed PNG and SVG export through the pinned upstream protocol, plus best-effort PNG clipboard and XML download. PNG validates signature and bounded data; SVG refuses active/external content rather than embedding it in DSH. Complex HTML-label SVGs can be rejected; PNG is the fallback. Extended real Chromium smoke to request PNG and SVG in addition to XML. Restricted parent keyboard shortcut to the focused editor root so parked tabs cannot all save simultaneously. New CI pending. PDF and workspace image export not enabled; no claim of device clipboard support.

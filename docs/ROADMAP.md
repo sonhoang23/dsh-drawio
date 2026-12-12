@@ -74,11 +74,11 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | DOC-03 | Workspace templates | Backlog |
 | DOC-04 | Duplicate | Backlog |
 | DOC-05 | Clipboard import | Backlog |
-| DOC-06 | PNG export | Backlog |
-| DOC-07 | SVG export | Backlog |
+| DOC-06 | PNG export | Export candidate; browser QA pending |
+| DOC-07 | SVG export | Export candidate; browser QA pending |
 | DOC-08 | PDF export if supported | Backlog |
-| DOC-09 | XML export | Backlog |
-| DOC-10 | Copy image | Backlog |
+| DOC-09 | XML export | Export candidate; browser QA pending |
+| DOC-10 | Copy image | Export candidate; browser QA pending |
 | DOC-11 | Export to workspace | Backlog |
 | DOC-12 | Custom shapes | Backlog |
 
