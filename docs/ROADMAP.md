@@ -6,13 +6,13 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 
 | ID | Task | Status |
 |---|---|---|
-| ENG-01 | Remove trial screen after local editor passes isolation gate | Backlog |
-| ENG-02 | Auto-open editor | Backlog |
-| ENG-03 | Package pinned upstream assets | Backlog |
-| ENG-04 | Remove external embed dependency | Backlog |
-| ENG-05 | No extra engine/port/hostname | Backlog |
-| ENG-06 | Offline external-network independence | Backlog |
-| ENG-07 | Upstream version management | Backlog |
+| ENG-01 | Remove trial screen after local editor passes isolation gate | Implemented candidate; DSH QA pending |
+| ENG-02 | Auto-open editor | Implemented candidate; DSH QA pending |
+| ENG-03 | Package pinned upstream assets | Implemented candidate; DSH QA pending |
+| ENG-04 | Remove external embed dependency | Implemented candidate; DSH QA pending |
+| ENG-05 | No extra engine/port/hostname | Implemented candidate; DSH QA pending |
+| ENG-06 | Offline external-network independence | Implemented candidate; DSH QA pending |
+| ENG-07 | Upstream version management | Implemented candidate; DSH QA pending |
 
 ## P03
 

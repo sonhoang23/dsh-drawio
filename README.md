@@ -1,41 +1,39 @@
 # DSH Drawio
 
-Independent Draw.io integration for DeepSeek Harness. This repository is **not** based on previous DSH diagram plugins.
+Independent Draw.io integration for DeepSeek Harness, not based on older diagram plugins.
 
-Status: research and independently implemented browser proof of concept; not yet a production workspace editor. See docs/PROGRESS.md for verified capabilities and blockers.
+## Local editor candidate (v0.2.0-alpha.1)
 
-## Installation (proof of concept)
-
-Clone this repository, then from its parent directory run:
+From the linked plugin checkout:
 
 ```sh
-dsh plugin --profile web add ./dsh-drawio
-dsh --profile web --dump-config
-dsh --profile web
-```
-
-The plugin adds a **Drawio** panel to the DSH sidebar. Editing uses `embed.diagrams.net` **only after explicit consent**; loaded diagrams are handled via the browser iframe protocol and saved as downloaded `.drawio` files. It does not yet write directly to a DSH workspace and is not offline. Do not use for confidential diagrams while the remote-editor proof of concept is enabled.
-
-No extra engine, local port or Cloudflare hostname is required for this proof of concept. For a self-contained production editor the upstream assets must be reviewed and packaged separately; see docs/DESIGN_CONTRACT.md.
-
-## Development
-
-```sh
+npm run editor:fetch
 npm test
 npm run build
 ```
 
-Node.js 22+ recommended. No runtime npm dependencies are needed for the POC; DSH supplies React to the browser bundle.
+The first command acquires and verifies the exact upstream WAR (54.5 MB). No engine process, additional port, hostname or Cloudflare configuration is needed. No upstream binaries are committed; after acquisition the editor uses local assets only. If the archive is absent or invalid, Studio fails closed instead of opening a third-party editor.
 
-## Sources and attribution
-
-Editor upstream: https://github.com/jgraph/drawio, https://www.drawio.com/docs/reference/embed-mode/ . Upstream source and assets are not included in this repository. Draw.io and diagrams.net marks are owned by their respective owners. Plugin code: MIT license.
-
-## Local editor preparation (review only)
+Install from the parent directory (existing linked installations can pull and restart):
 
 ```sh
-npm run editor:fetch
+dsh plugin --profile web add ./dsh-drawio
+dsh --profile web
+```
+
+Open **Drawio Studio** from Better Sidebar. The panel automatically requests a local editor session and opens the pinned editor, without the trial consent screen. It currently supports blank diagrams, local XML import and .drawio download; workspace writing, multiple documents, mobile acceptance and release compliance are not complete. Real DSH desktop, mobile and Cloudflare acceptance remain pending.
+
+## Development and asset review
+
+```sh
+npm test
+npm run build
+npm run editor:verify
 npm run editor:prepare
 ```
 
-The pinned WAR is verified, unpacked into an ignored review directory and inventoried by SHA-256. This does not enable the editor or change the existing consent gate. Review third-party licenses and isolation before serving assets.
+Node.js 22+ required. CI verifies the pinned archive, tests the Host capability and exercises actual upstream XML load/export in a Chromium fixture. The fixture is not a production engine. See docs/PROGRESS.md and docs/DESIGN_CONTRACT.md for gates.
+
+## Sources and attribution
+
+Editor upstream: https://github.com/jgraph/drawio, https://www.drawio.com/docs/reference/embed-mode/ . Draw.io and diagrams.net marks belong to their owners. Plugin code MIT; upstream code/assets retain their individual terms. See docs/UPSTREAM.md for pin, notices and outstanding redistribution review.

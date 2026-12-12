@@ -1,10 +1,10 @@
-/* Independent DSH Drawio web POC: intentionally no previous plugin code. */
+/* Independent DSH Drawio local editor integration. */
 console.info('[dsh-drawio] client factory materializing');
 const React = require('react');
 const h = React.createElement;
 const PANEL_ID = 'drawio';
-const ORIGIN = 'https://embed.diagrams.net';
-const URL_EDITOR = ORIGIN + '/?embed=1&proto=json&spin=1&libraries=1&saveAndExit=0&noExitBtn=1&suppressNewWindows=1';
+const ORIGIN = 'null';
+const URL_EDITOR = '/dsh-drawio/runtime-session';
 const LIMIT = 8 * 1024 * 1024;
 function blank() {
   const id = 'p-' + (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36));
@@ -12,10 +12,17 @@ function blank() {
 }
 function validXml(xml) {
   if (typeof xml !== 'string' || !xml.length || xml.length > LIMIT || /<\s*!\s*(?:DOCTYPE|ENTITY)\b/i.test(xml)) return false;
-  return /^<(mxfile|mxGraphModel)(?:\s|\/?>)/.test(xml.replace(/^\uFEFF/, '').trimStart().replace(/^<\?xml\s[^?]*\?>\s*/i, ''));
+  if (!/^<(mxfile|mxGraphModel)(?:\s|\/?>)/.test(xml.replace(/^\uFEFF/, '').trimStart().replace(/^<\?xml\s[^?]*\?>\s*/i, ''))) return false;
+  let size=0;
+  for(const ch of xml){const cp=ch.codePointAt(0);size+=cp<=0x7f?1:cp<=0x7ff?2:cp<=0xffff?3:4;if(size>LIMIT)return false;}
+  if(typeof DOMParser!=='undefined'){
+    try{const parsed=new DOMParser().parseFromString(xml,'application/xml');return !parsed.doctype&&!parsed.getElementsByTagName('parsererror').length&&['mxfile','mxGraphModel'].includes(parsed.documentElement?.localName);}
+    catch{return false;}
+  }
+  return true;
 }
 function safeName(name) {
-  const base = String(name || '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '_').trim().slice(0, 120).replace(/\.(?:drawio|xml)$/i, '');
+  const base = String(name || '').split(/[\\/]/).pop().replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '_').trim().slice(0, 120).replace(/\.(?:drawio\.xml|drawio|xml)$/i, '');
   return (base || 'diagram') + '.drawio';
 }
 function parseEvent(event, win) {
@@ -49,125 +56,174 @@ function Icon({ size = 18 }) {
     h('rect', { x: 7, y: 13, width: 6, height: 5, rx: 1, stroke: 'currentColor' }),
     h('path', { d: 'M7 4.5h6M10 4.5V13', stroke: 'currentColor' }));
 }
+function localUrl(prefix,nonce){
+  if(typeof prefix!=='string'||!/^\/dsh-drawio\/runtime\/v\d+\.\d+\.\d+-[a-f0-9]{64}\/[a-f0-9]{48}$/.test(prefix)||!/^[a-f0-9]{48}$/.test(nonce))throw Error('Phiên editor nội bộ không hợp lệ');
+  return prefix+'/index.html?embed=1&proto=json&spin=1&libraries=1&saveAndExit=0&noExitBtn=1&suppressNewWindows=1&local=1&offline=1&stealth=1&dshBridge='+nonce;
+}
+function acceptLocalHandshake(event,win,nonce){
+  if(!win||event.source!==win||event.origin!==ORIGIN||!event.data||event.data.kind!=='dsh-drawio:local-bridge-v1'||event.data.nonce!==nonce||event.ports?.length!==1||typeof event.ports[0].postMessage!=='function')return null;
+  return event.ports[0];
+}
 function Page() {
-  const frame = React.useRef(null), picker = React.useRef(null);
-  const xml = React.useRef(blank()), name = React.useRef('diagram.drawio');
-  const modified = React.useRef(false), ready = React.useRef(false);
-  const [online, setOnline] = React.useState(false), [label, setLabel] = React.useState(name.current);
-  const [dirty, setDirty] = React.useState(false), [status, setStatus] = React.useState('Chưa kết nối');
-  const [error, setError] = React.useState('');
-  function updateXml(next, changed) {
-    if (!validXml(next)) { setError('XML không hợp lệ hoặc quá 8 MiB'); return false; }
-    xml.current = next; modified.current = changed; setDirty(changed); setError(''); return true;
+  const frame=React.useRef(null),picker=React.useRef(null),port=React.useRef(null),sessionRef=React.useRef(null);
+  const life=React.useRef({}),xml=React.useRef(blank()),name=React.useRef('diagram.drawio');
+  const modified=React.useRef(false),ready=React.useRef(false),loading=React.useRef(false),pending=React.useRef(false);
+  const docEpoch=React.useRef(0),fileEpoch=React.useRef(0);
+  const [session,setSession]=React.useState(null),[attempt,setAttempt]=React.useState(0);
+  const [label,setLabel]=React.useState(name.current),[dirty,setDirty]=React.useState(false);
+  const [status,setStatus]=React.useState('Đang mở editor nội bộ…'),[error,setError]=React.useState('');
+  function updateXml(next,changed) {
+    if(!validXml(next)){setError('XML không hợp lệ hoặc quá 8 MiB');return false;}
+    xml.current=next;modified.current=changed;setDirty(changed);setError('');return true;
   }
   function send(action) {
-    const target = frame.current && frame.current.contentWindow;
-    if (!target || !online) return false;
-    target.postMessage(JSON.stringify(action), ORIGIN); return true;
+    if(!port.current||life.current.invalid)return false;
+    try{port.current.postMessage(JSON.stringify(action));return true;}
+    catch{setError('Kết nối editor đã mất. Hãy thử lại.');return false;}
   }
-  function loadEditor(next, fileName) {
-    if (ready.current) send({ action: 'load', xml: next, title: fileName, autosave: 1, fit: 1 });
+  function loadEditor(){
+    if(!ready.current)return;
+    pending.current=false;loading.current=true;
+    if(!send({action:'load',xml:xml.current,title:name.current,autosave:1,fit:1}))loading.current=false;
   }
-  function canDiscard() {
-    return !modified.current || window.confirm('Có thay đổi chưa tải về. Bạn muốn bỏ thay đổi?');
+  function canDiscard(){
+    return !modified.current||window.confirm('Có thay đổi chưa tải về. Bạn muốn bỏ thay đổi?');
   }
-  function newFile() {
-    if (!canDiscard()) return;
-    name.current = 'diagram.drawio'; setLabel(name.current);
-    const next = blank(); updateXml(next, false); loadEditor(next, name.current); setStatus('Sơ đồ mới');
+  function replaceDoc(next,fileName){
+    if(!updateXml(next,false))return;
+    docEpoch.current++;pending.current=false;
+    name.current=fileName;setLabel(fileName);loadEditor();
   }
-  async function openFile(event) {
-    const file = event.target.files && event.target.files[0];
-    event.target.value = '';
-    if (!file || !canDiscard()) return;
-    if (file.size > LIMIT) { setError('Tệp quá 8 MiB'); return; }
-    try {
-      const next = await file.text();
-      if (!validXml(next)) { setError('Chỉ chấp nhận XML Draw.io hợp lệ, không có DOCTYPE/ENTITY'); return; }
-      name.current = safeName(file.name); setLabel(name.current);
-      updateXml(next, false); loadEditor(next, name.current); setStatus('Đã mở ' + name.current);
-    } catch (e) { setError('Không mở được tệp: ' + String(e && e.message || e)); }
+  function newFile(){
+    if(!canDiscard())return;
+    fileEpoch.current++;replaceDoc(blank(),'diagram.drawio');setStatus('Sơ đồ mới');
   }
-  function saveDownload() {
-    if (online && ready.current && send({ action: 'export', format: 'xml' })) {
-      setStatus('Đang lấy XML mới nhất...'); return;
+  async function openFile(event){
+    const file=event.target.files&&event.target.files[0];
+    event.target.value='';
+    if(!file||!canDiscard())return;
+    if(file.size>LIMIT){setError('Tệp quá 8 MiB');return;}
+    const request=++fileEpoch.current,epoch=docEpoch.current;
+    try{
+      const next=await file.text();
+      if(request!==fileEpoch.current||epoch!==docEpoch.current)return;
+      if(!validXml(next)){setError('Chỉ chấp nhận XML Draw.io hợp lệ, không có DOCTYPE/ENTITY');return;}
+      if(!canDiscard())return;
+      replaceDoc(next,safeName(file.name));setStatus('Đã mở '+name.current);
+    }catch(e){setError('Không mở được tệp: '+String(e&&e.message||e));}
+  }
+  function saveDownload(){
+    if(loading.current||pending.current){setStatus('Editor đang xử lý…');return;}
+    if(ready.current){
+      pending.current={epoch:docEpoch.current,name:name.current};
+      if(send({action:'export',format:'xml'})){setStatus('Đang lấy XML mới nhất…');return;}
+      pending.current=false;
     }
-    if (validXml(xml.current)) {
-      downloadXml(xml.current, name.current);
-      modified.current = false; setDirty(false);
-      setStatus('Đã yêu cầu tải xuống (không lưu workspace)');
+    if(validXml(xml.current)){
+      downloadXml(xml.current,name.current);modified.current=false;setDirty(false);
+      setStatus('Đã yêu cầu tải xuống (chưa lưu workspace)');
     }
   }
-  React.useEffect(() => {
-    if (!online) return;
-    const onMessage = event => {
-      const data = parseEvent(event, frame.current && frame.current.contentWindow);
-      if (!data) return;
-      if (data.event === 'init') {
-        ready.current = true; loadEditor(xml.current, name.current);
-        setStatus('Đã kết nối'); return;
+  function invalidate(){
+    life.current.invalid=true;ready.current=false;loading.current=false;pending.current=false;
+    if(port.current){port.current.close();port.current=null;}
+  }
+  function onFrameLoad(){
+    const l=life.current;
+    if(l.loaded){invalidate();setError('Editor đã điều hướng. Kết nối cũ bị vô hiệu hóa. Hãy thử lại.');setStatus('Đã ngắt kết nối');}
+    else l.loaded=true;
+  }
+  React.useEffect(()=>{
+    const abort=new AbortController();
+    life.current={loaded:false,accepted:false,seenInit:false,invalid:false};
+    ready.current=false;loading.current=false;pending.current=false;
+    sessionRef.current=null;setSession(null);setError('');setStatus('Đang mở editor nội bộ…');
+    let alive=true;
+    function start(){
+      const l=life.current;
+      if(!l.invalid&&l.accepted&&l.seenInit&&port.current&&!ready.current){
+        ready.current=true;loadEditor();setStatus('Đang nạp sơ đồ…');
       }
-      if (data.event === 'load') {
-        if (data.error) setError('Editor không tải được XML: ' + String(data.error)); return;
+    }
+    const onMessage=event=>{
+      const win=frame.current&&frame.current.contentWindow,current=sessionRef.current,l=life.current;
+      if(!alive||!current||!win||l.invalid||event.source!==win||event.origin!==ORIGIN)return;
+      const handshake=acceptLocalHandshake(event,win,current.nonce);
+      if(handshake){
+        if(l.accepted||!l.loaded){handshake.close();return;}
+        l.accepted=true;port.current=handshake;start();return;
       }
-      if (data.event === 'autosave') {
-        if (typeof data.xml === 'string' && updateXml(data.xml, true)) setStatus('Chưa tải thay đổi về'); return;
+      const data=parseEvent(event,win);
+      if(!data)return;
+      if(data.event==='init'){l.seenInit=true;start();return;}
+      if(!l.accepted||!port.current||!ready.current)return;
+      if(data.event==='load'){
+        loading.current=false;
+        if(data.error){setError('Editor không tải được XML.');return;}
+        setStatus('Editor nội bộ sẵn sàng');return;
       }
-      if (data.event === 'save' || (data.event === 'export' && data.format === 'xml')) {
-        if (typeof data.xml === 'string' && updateXml(data.xml, false)) {
-          downloadXml(data.xml, name.current);
-          setStatus('Đã yêu cầu tải xuống (không lưu workspace)');
-        } else setError('Không nhận được XML hợp lệ từ editor.');
+      if(loading.current)return;
+      if(data.event==='autosave'){
+        if(typeof data.xml==='string'&&data.xml!==xml.current&&updateXml(data.xml,true))setStatus('Có thay đổi chưa tải về');
+        return;
+      }
+      if(data.event==='export'&&data.format==='xml'){
+        const request=pending.current;pending.current=false;
+        if(!request||request.epoch!==docEpoch.current)return;
+        if(typeof data.xml==='string'&&updateXml(data.xml,false)){
+          downloadXml(data.xml,request.name);setStatus('Đã yêu cầu tải xuống (chưa lưu workspace)');
+        }else setError('Không nhận được XML hợp lệ từ editor.');
+        return;
+      }
+      if(data.event==='save'){
+        if(typeof data.xml==='string'&&updateXml(data.xml,false)){
+          downloadXml(data.xml,name.current);setStatus('Đã yêu cầu tải xuống (chưa lưu workspace)');
+        }else setError('Không nhận được XML hợp lệ từ editor.');
       }
     };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [online]);
-  React.useEffect(() => {
-    const onLeave = event => {
-      if (!modified.current) return;
-      event.preventDefault(); event.returnValue = '';
+    window.addEventListener('message',onMessage);
+    const timer=setTimeout(()=>{
+      if(alive&&!ready.current){
+        invalidate();setError('Editor chưa khởi tạo được. Kiểm tra phiên bản DSH và tài nguyên đã tải.');setStatus('Không kết nối');
+      }
+    },45000);
+    (async()=>{
+      try{
+        const response=await fetch(URL_EDITOR+'?origin='+encodeURIComponent(window.location.origin),{
+          credentials:'same-origin',cache:'no-store',signal:abort.signal
+        });
+        if(!response.ok)throw Error(response.status===503?'Chưa có bản Draw.io nội bộ. Trong thư mục plugin, chạy npm run editor:fetch rồi thử lại.':'DSH chưa cấp được phiên editor ('+response.status+').');
+        const data=await response.json();
+        const nonce=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
+        const src=localUrl(data.prefix,nonce);
+        if(!alive||life.current.invalid)return;
+        const current={nonce,src};sessionRef.current=current;setSession(current);
+      }catch(e){
+        if(!alive||abort.signal.aborted)return;
+        clearTimeout(timer);setError(String(e&&e.message||e));setStatus('Editor nội bộ chưa sẵn sàng');
+      }
+    })();
+    return ()=>{
+      alive=false;abort.abort();clearTimeout(timer);window.removeEventListener('message',onMessage);
+      invalidate();sessionRef.current=null;
     };
-    window.addEventListener('beforeunload', onLeave);
-    return () => window.removeEventListener('beforeunload', onLeave);
-  }, []);
-  function disable() {
-    if (!canDiscard()) return;
-    ready.current = false; setOnline(false); setStatus('Đã tắt chế độ trực tuyến');
-  }
-  return h('section', { style: { display: 'flex', flexDirection: 'column', width: '100%',
-    height: '100%', minWidth: 0, minHeight: 0, background: '#fff', color: '#17212c',
-    fontFamily: 'system-ui, sans-serif' } },
-    h('header', { style: { display: 'flex', flexWrap: 'wrap', gap: 7, alignItems: 'center',
-      padding: 9, borderBottom: '1px solid #dbe1e9', flexShrink: 0 } },
-      h('strong', { style: { marginRight: 7 } }, 'DSH Drawio'),
-      btn('Mới', newFile), btn('Mở .drawio', () => picker.current && picker.current.click()),
-      btn('Tải .drawio', saveDownload, { fontWeight: 700 }),
-      online ? btn('Tắt trực tuyến', disable) : null,
-      h('input', { ref: picker, type: 'file', onChange: openFile,
-        accept: '.drawio,.xml,application/xml,text/xml', style: { display: 'none' } }),
-      h('span', { title: label, style: { fontSize: 12, maxWidth: 240, overflow: 'hidden',
-        textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginLeft: 'auto' } },
-        label + (dirty ? ' • chưa tải về' : ''))),
-    error ? h('div', { role: 'alert', style: { padding: 9, background: '#fff0f0', color: '#a31313' } }, error) : null,
-    online
-      ? h('iframe', { ref: frame, src: URL_EDITOR, title: 'Online Draw.io editor',
-          sandbox: 'allow-scripts allow-same-origin allow-forms allow-modals allow-downloads',
-          referrerPolicy: 'no-referrer', allow: 'clipboard-read; clipboard-write',
-          style: { display: 'block', flex: '1 1 auto', width: '100%', minHeight: 0, minWidth: 0, border: 0 } })
-      : h('main', { style: { flex: 1, display: 'flex', flexDirection: 'column',
-          justifyContent: 'center', alignItems: 'center', padding: 24, gap: 12, textAlign: 'center' } },
-          h('h2', { style: { margin: 0, fontSize: 19 } }, 'Draw.io — bản tích hợp thử nghiệm'),
-          h('p', { style: { maxWidth: 640, lineHeight: 1.6, fontSize: 13, margin: 0 } },
-            'Bản thử nghiệm sử dụng editor bên ngoài DSH tại embed.diagrams.net. ' +
-            'Không sử dụng với dữ liệu nhạy cảm. Lưu hiện tại là tải tệp về thiết bị, không ghi vào workspace.'),
-          btn('Tôi đồng ý mở editor trực tuyến', () => {
-            ready.current = false; setError(''); setOnline(true); setStatus('Đang kết nối...');
-          }, { background: '#175cd3', color: '#fff', borderColor: '#175cd3', padding: '12px 16px' })),
-    h('footer', { role: 'status', style: { borderTop: '1px solid #dbe1e9', flexShrink: 0,
-      fontSize: 11, padding: '7px 10px', color: '#5b6574' } },
-      status + ' · POC trực tuyến · Chưa lưu vào workspace')
-  );
+  },[attempt]);
+  React.useEffect(()=>{
+    const onLeave=event=>{if(modified.current){event.preventDefault();event.returnValue='';}};
+    window.addEventListener('beforeunload',onLeave);
+    return()=>window.removeEventListener('beforeunload',onLeave);
+  },[]);
+  return h('section',{style:{display:'flex',flexDirection:'column',width:'100%',height:'100%',minWidth:0,minHeight:0,background:'#fff',color:'#17212c',fontFamily:'system-ui,sans-serif'}},
+    h('header',{style:{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',padding:6,borderBottom:'1px solid #dbe1e9',flexShrink:0}},
+      btn('Mới',newFile),btn('Mở .drawio',()=>picker.current&&picker.current.click()),btn('Tải .drawio',saveDownload,{fontWeight:700}),
+      error?btn('Thử lại',()=>setAttempt(v=>v+1)):null,
+      h('input',{ref:picker,type:'file',onChange:openFile,accept:'.drawio,.xml,application/xml,text/xml',style:{display:'none'}}),
+      h('span',{title:label,style:{fontSize:12,maxWidth:240,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',marginLeft:'auto'}},label+(dirty?' • chưa tải về':''))),
+    error?h('div',{role:'alert',style:{padding:8,background:'#fff0f0',color:'#a31313'}},error):null,
+    session?h('iframe',{key:session.nonce,ref:frame,src:session.src,title:'Draw.io nội bộ',sandbox:'allow-scripts',referrerPolicy:'no-referrer',onLoad:onFrameLoad,
+      style:{display:'block',flex:'1 1 auto',width:'100%',minHeight:0,minWidth:0,border:0}})
+      :h('div',{role:'status',style:{flex:1,display:'grid',placeItems:'center',padding:12}},error?'Editor nội bộ chưa sẵn sàng':status),
+    h('footer',{role:'status',style:{borderTop:'1px solid #dbe1e9',flexShrink:0,fontSize:11,padding:'5px 8px',color:'#5b6574'}},status+' · Draw.io nội bộ · Lưu bằng tải tệp'));
 }
 function registerWorkbench(service) {
   return service.registerTab({ id: 'dsh-drawio:studio', title: 'Drawio Studio', description: 'Create and edit Draw.io diagrams', icon: Icon, order: 73, component: Page });
@@ -195,4 +251,4 @@ exports.name = 'dsh-drawio';
 exports.inject = ['slots'];
 exports.apply = apply;
 exports.PANEL_ID = PANEL_ID;
-exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench };
+exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake };

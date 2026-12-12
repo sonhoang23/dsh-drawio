@@ -61,3 +61,16 @@ test('registers a visible Better Sidebar studio tab and disposes it', () => {
   assert.equal(typeof descriptor.component, 'function');
   off(); assert.ok(disposed);
 });
+
+test('local client accepts only release-ticket path and exact opaque handshake',()=>{
+  const nonce='a'.repeat(48),prefix='/dsh-drawio/runtime/v32.8.3-'+'b'.repeat(64)+'/'+'c'.repeat(48);
+  assert.match(api.localUrl(prefix,nonce),/offline=1/);
+  assert.throws(()=>api.localUrl('https://embed.diagrams.net',nonce));
+  const win={},port={postMessage(){}},msg={origin:'null',source:win,data:{kind:'dsh-drawio:local-bridge-v1',nonce},ports:[port]};
+  assert.equal(api.acceptLocalHandshake(msg,win,nonce),port);
+  assert.equal(api.acceptLocalHandshake({...msg,origin:'https://evil.example'},win,nonce),null);
+  assert.equal(api.acceptLocalHandshake({...msg,data:{...msg.data,nonce:'bad'}},win,nonce),null);
+  assert.equal(api.safeName('diagram.drawio.xml'),'diagram.drawio');
+  assert.equal(api.validXml('<mxfile>'+ 'é'.repeat(api.LIMIT/2)+'</mxfile>'),false);
+  assert.doesNotMatch(source,/embed\.diagrams\.net/);
+});
