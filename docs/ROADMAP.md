@@ -137,12 +137,12 @@ Dependency: ST-01–04 → initial ST-09 acceptance → ST-05–07 → ST-08. No
 | STX-01 | Recognize default label shapes and skip protected cells | Candidate |
 | STX-02 | Shared apply and preview transform | Candidate |
 | STX-03 | Semantic palette, uniform, keep colors, colors only; font hierarchy | Candidate |
-| STX-04 | Right inspector and mobile sheet | Planned |
-| STX-05 | Preset thumbnails | Planned |
-| STX-06 | Debounced automatic actual preview | Planned |
-| STX-07 | Canvas-only before/after | Planned |
-| STX-08 | Synchronized zoom/pan/page and fullscreen comparison | Planned |
-| STX-09 | Mobile sheet | Planned |
-| STX-10 | Changed/skipped counts | Engine candidate |
-| STX-11 | Cancel obsolete previews | Planned |
-| STX-12 | Multi-page regression with default shape and semantic palette | Unit candidate; browser pending |
+| STX-04 | Right inspector and mobile sheet | Candidate |
+| STX-05 | Preset thumbnails | Candidate |
+| STX-06 | Debounced automatic snapshot preview | Candidate; actual raster render in compare view |
+| STX-07 | Canvas-only before/after | Candidate; native PNG snapshots |
+| STX-08 | Synchronized zoom/pan/page and fullscreen comparison | Candidate zoom/pan/current page; fullscreen uses Studio |
+| STX-09 | Mobile sheet | Candidate |
+| STX-10 | Changed/skipped counts | Candidate UI and engine |
+| STX-11 | Cancel obsolete previews | Candidate generation ID and debounce |
+| STX-12 | Multi-page regression with default shape and semantic palette | Unit and browser fixture candidate; CI pending |

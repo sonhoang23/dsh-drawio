@@ -81,3 +81,6 @@ Open **Style** to choose a preset, preview a sample, adjust stroke/font/rounding
 
 ### Style Studio extended (alpha.14 candidate)
 Advanced preset tools support personal palettes, named favorites, JSON portability, selection extraction and new-document default. Preview actual snapshots; apply all pages with confirmation (native undo history resets; guarded snapshot restore before further edits). Native page/selection undo remains. AI receives the chosen style through normal consent. Selected sibling grid is a separate layout command. Actual runtime QA pending.
+
+### P10 — Style Inspector (alpha.16 candidate)
+Style opens a right inspector or a compact mobile bottom panel. Choose presets from visual cards, customize properties and manage personal presets in separate tabs. Semantic (default), Uniform, Keep Colors and Colors Only modes are available. Automatic preview computes a detached snapshot; use **Xem trước** for the native PNG comparison (no visible editor chrome), zoom/pan together, then apply explicitly. Layout is under Tools. Real browser QA pending.

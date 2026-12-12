@@ -71,9 +71,9 @@ try{
       await page.waitForFunction(before=>Object.keys(sessionStorage).some(k=>k.startsWith('dsh-drawio:view:')&&JSON.parse(sessionStorage.getItem(k)).scale!==before),zoomBefore,{timeout:15000});
       await page.getByRole('button',{name:'Công cụ',exact:true}).click();
       await page.getByRole('button',{name:'Style',exact:true}).click();
+      if(!mobile){await page.getByRole('button',{name:'Xem trước',exact:true}).click();await page.getByRole('button',{name:'So sánh',exact:true}).click();await page.getByRole('img',{name:'Trước',exact:true}).waitFor({timeout:45000});await page.getByRole('img',{name:'Sau',exact:true}).waitFor({timeout:45000});const pair=await page.locator('.dsh-style-compare img').evaluateAll(async images=>Promise.all(images.map(async img=>Array.from(new Uint8Array(await (await fetch(img.src)).arrayBuffer())))));assert.notDeepEqual(pair[0],pair[1]);await page.getByRole('button',{name:'Đóng xem trước',exact:true}).click();}
       await page.getByRole('button',{name:'Áp dụng style',exact:true}).click();
       await page.getByText('Đã áp dụng style cho',{exact:false}).waitFor({timeout:20000});
-      if(!mobile){await page.getByRole('button',{name:'Xem trước sơ đồ thực tế',exact:true}).click();await page.getByText('Snapshot tại thời điểm yêu cầu',{exact:false}).waitFor({timeout:20000});assert.equal(await page.locator('iframe').count(),3);}
       await page.getByRole('button',{name:'Style',exact:true}).click();
       const count=writes;
       await page.getByRole('button',{name:'Lưu',exact:true}).click();
