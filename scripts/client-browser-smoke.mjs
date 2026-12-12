@@ -49,11 +49,17 @@ try{
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')diagnostics.push(m.text());});
     page.on('response',r=>{if(r.status()>=400)responses.push(r.status()+' '+new URL(r.url()).pathname);});
-    page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?(d.message().includes('PNG')?'fixture-preview.png':'fixture-copy.drawio'):undefined);});
+    page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?(d.message().includes('PDF')?'fixture-preview.pdf':d.message().includes('PNG')?'fixture-preview.png':'fixture-copy.drawio'):undefined);});
     await page.route('**/*',r=>{const u=r.request().url();if(u.startsWith(origin+'/')||u.startsWith('data:')||u.startsWith('blob:'))return r.continue();external.push(u);return r.abort();});
     try{
       await page.goto(origin);
       await page.getByText('Editor nội bộ sẵn sàng',{exact:false}).waitFor({timeout:45000});
+      await page.waitForFunction(()=>Object.keys(sessionStorage).some(k=>k.startsWith('dsh-drawio:view:')&&JSON.parse(sessionStorage.getItem(k))?.scroll),{},{timeout:15000});
+      await page.getByRole('button',{name:'Công cụ',exact:true}).click();
+      const zoomBefore=await page.evaluate(()=>JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(k=>k.startsWith('dsh-drawio:view:')))).scale);
+      await page.getByRole('button',{name:'Zoom +',exact:true}).click();
+      await page.waitForFunction(before=>Object.keys(sessionStorage).some(k=>k.startsWith('dsh-drawio:view:')&&JSON.parse(sessionStorage.getItem(k)).scale!==before),zoomBefore,{timeout:15000});
+      await page.getByRole('button',{name:'Công cụ',exact:true}).click();
       const count=writes;
       await page.getByRole('button',{name:'Lưu',exact:true}).click();
       await page.waitForFunction(()=>document.body.innerText.includes('Đã lưu workspace'),{},{timeout:20000});
@@ -80,6 +86,9 @@ try{
         await page.getByRole('button',{name:'PDF tất cả trang',exact:true}).click();
         const allPdf=await allDownload;assert.equal(allPdf.suggestedFilename(),'fixture-all.pdf');
         assert.match((await readFile(await allPdf.path())).toString('latin1'),/\/Count 2/);
+        await page.getByRole('button',{name:'PDF vào workspace',exact:true}).click();
+        await page.getByText('Đã xuất PDF vào workspace:',{exact:false}).waitFor({timeout:60000});
+        assert.match(files.get('/ws/fixture-preview.pdf').xml,/\/Count 2/);
         await page.getByRole('button',{name:'Xuất',exact:true}).click();
         await page.getByRole('button',{name:'Tài liệu',exact:true}).click();
         await page.getByRole('button',{name:'Ảnh xem trước',exact:true}).click();

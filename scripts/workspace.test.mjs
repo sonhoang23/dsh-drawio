@@ -68,3 +68,13 @@ test('workspace SVG supports a strict passive subset and rejects active or exter
   await assert.rejects(run({...input,xml:svg}),/stale/);
   for(const xml of ['<svg><script/></svg>','<svg><foreignObject/></svg>','<svg onload="x"/>','<svg><use href="https://external.test/a"/></svg>','<svg><use href="&#x68;ttps://external.test/a"/></svg>','<svg><rect style="fill:url(https://external.test/a)"/></svg>','<svg><rect style="fill:u\\72l(https://external.test/a)"/></svg>','<svg xmlns="http://evil.test"/>','<svg><image href="data:image/svg+xml;base64,AA"/></svg>'])await assert.rejects(run({...input,path:'bad.svg',xml}),/passive/);
 });
+
+test('workspace PDF is constructed from bounded JPEG frames, not arbitrary PDF bytes',async()=>{
+  const {run,files}=setup(),r=await run({action:'read'});
+  const jpeg=Buffer.from([255,216,255,192,0,17,8,0,1,0,1,3,1,17,0,2,17,0,3,17,0,255,217]).toString('base64');
+  const input={action:'exportPdf',path:'preview.pdf',workspaceToken:r.workspaceToken,xml:JSON.stringify([{jpeg,width:1,height:1}])};
+  const result=await run(input);assert.equal(result.path,'preview.pdf');assert.match(files.get('/ws/preview.pdf').xml,/^%PDF-1.4/);
+  await assert.rejects(run(input),/stale/);
+  await assert.rejects(run({...input,path:'bad.pdf',xml:'%PDF-1.4'}),/PDF page data/);
+  await assert.rejects(run({...input,path:'bad.pdf',xml:JSON.stringify([{jpeg,width:2,height:1}])}),/PDF page data/);
+});

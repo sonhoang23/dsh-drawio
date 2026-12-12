@@ -1,6 +1,6 @@
 {
   "name": "dsh-drawio",
-  "version": "0.2.0-alpha.8",
+  "version": "0.2.0-alpha.9",
   "private": true,
   "description": "Independent local Draw.io integration for DSH",
   "type": "module",
@@ -25,7 +25,8 @@
     "editor-lock.json",
     "scripts/editor-archive.mjs",
     "lib/workspace.js",
-    "lib/ai.js"
+    "lib/ai.js",
+    "lib/pdf.js"
   ],
   "dsh": {
     "bundle": {

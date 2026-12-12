@@ -157,3 +157,7 @@ test('viewport metadata includes bounded finite scroll coordinates',()=>{
   const view=api.validView({scale:1,currentPage:2,scroll:{x:-50,y:125}});assert.equal(view.scroll.x,-50);assert.equal(view.scroll.y,125);
   assert.equal(api.validView({scale:1,currentPage:2,scroll:{x:Infinity,y:1}}).scroll,undefined);
 });
+
+test('browser and Host PDF generators produce identical bytes',async()=>{
+  const {pdfFromPages}=await import('../lib/pdf.js');const pages=[{jpeg:Uint8Array.from([255,216,0,255,217]),width:100,height:200}];assert.deepEqual(Buffer.from(pdfFromPages(pages)),Buffer.from(api.pdfFromPages(pages)));
+});

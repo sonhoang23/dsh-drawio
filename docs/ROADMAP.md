@@ -79,7 +79,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | DOC-08 | PDF export if supported | Local current-page and all-page A4 raster PDF candidate; vector PDF not implemented |
 | DOC-09 | XML export | Export candidate; browser QA pending |
 | DOC-10 | Copy image | Export candidate; browser QA pending |
-| DOC-11 | Export to workspace | Guarded exclusive PNG and strict passive SVG candidates; PDF workspace pending |
+| DOC-11 | Export to workspace | Guarded exclusive PNG, strict passive SVG and Host-generated raster PDF candidates |
 | DOC-12 | Custom shapes | Native createShape/editShape XML actions exposed; library persistence not claimed |
 
 ## P07

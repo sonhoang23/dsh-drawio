@@ -65,3 +65,5 @@ For compatible DSH Hosts with native fs.writeBytes and a live workspace-write se
 - **PDF tất cả trang** exports up to 30 pages as local raster A4 PDF (32 MiB aggregate image cap); vector PDF is not claimed. **SVG vào workspace** accepts only a strictly passive SVG subset and exclusively creates a sibling; complex or active SVG is rejected, use PNG.
 
 - **Công cụ** exposes native Draw.io zoom, shape picker, undo/redo, selection delete, page and custom XML shape actions. The document panel height is configurable in Settings. Viewport scroll/zoom/page metadata is observed within the pinned isolated editor and stored per workspace/browser session.
+
+- **PDF vào workspace** exports the complete diagram to a new sibling PDF (8 MiB Host limit); Host builds the PDF from validated bounded JPEG pages and refuses overwrite.
