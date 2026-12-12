@@ -82,3 +82,6 @@ User confirmed local editor interface visible after pulling 7d498112; CI 4891550
 
 ### P03 — guarded workspace UI
 Workspace viewer obtains a native versioned snapshot; Save, editor Save, Save As (exclusive sibling), folder create and opt-in debounced autosave use the authenticated DSH filesystem route. Original version updates only on confirmed save; conflicts retain drafts and disable autosave. Download remains independent; unsupported hosts fall back to a labeled editable copy. Better Sidebar toolbar status is reported through its documented callbacks. New tests and regenerated bundle; real DSH write and conflict QA pending. No task is claimed fully accepted.
+
+### P03 recovery and P04/P05 shell improvements
+Added bounded per-session/path in-memory draft recovery, optional browser sessionStorage recovery across reload, stale-version draft download rather than adopting a fresh baseline, and recent-file registry. Added full-window mode, 44px controls, preference panel with persisted editor locale/theme and format inspector visibility, and parent Ctrl/Cmd+S. Workspace recovery is not a guaranteed crash-safe disk journal; native close veto and real mobile gestures remain pending. Editor translations use pinned upstream locale parameters; parent UI is still Vietnamese. DSH real runtime tests and CI pending.

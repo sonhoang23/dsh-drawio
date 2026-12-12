@@ -110,3 +110,12 @@ test('folder action only registers when supported and disposes with viewer',()=>
   assert.equal(action.when({isDir:false,sessionId:'s'}),false);
   dispose();assert.deepEqual(off,['action','viewer','tab']);
 });
+
+test('draft cache is scoped, validates XML and supports explicit storage',()=>{
+  const key=api.draftKey({sessionId:'s'},'a.drawio'),other=api.draftKey({sessionId:'t'},'a.drawio');
+  const memory=new Map(),storage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+  const item={xml:api.blank(),version:'v1'};
+  assert.equal(api.setDraft(key,item,storage),true);assert.equal(api.getDraft(key,storage).version,'v1');
+  assert.equal(api.getDraft(other,storage),null);assert.equal(memory.size,1);
+  api.setDraft(key,null,storage);assert.equal(api.getDraft(key,storage),null);
+});

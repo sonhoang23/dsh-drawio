@@ -28,8 +28,8 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | WS-08 | Unsaved close guard | Backlog |
 | WS-09 | Conflict detection | Guarded implementation; runtime QA pending |
 | WS-10 | Optional autosave | Guarded implementation; runtime QA pending |
-| WS-11 | Draft recovery | Backlog |
-| WS-12 | Recent diagrams | Backlog |
+| WS-11 | Draft recovery | Memory and opt-in session draft candidate |
+| WS-12 | Recent diagrams | Session recent registry; UI pending |
 | WS-13 | Support .drawio.xml | Compound detector candidate; host dispatch pending |
 | WS-14 | Thumbnails | Backlog |
 
@@ -38,30 +38,30 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | ID | Task | Status |
 |---|---|---|
 | UI-01 | Theme sync | Backlog |
-| UI-02 | Vietnamese/English | Backlog |
-| UI-03 | Minimal toolbar | Backlog |
-| UI-04 | Fullscreen | Backlog |
-| UI-05 | Collapsible inspectors | Backlog |
+| UI-02 | Vietnamese/English | Editor locale preference candidate |
+| UI-03 | Minimal toolbar | Compact controls candidate |
+| UI-04 | Fullscreen | Full-window mode candidate |
+| UI-05 | Collapsible inspectors | Format inspector preference candidate |
 | UI-06 | Remember viewport/page | Backlog |
-| UI-07 | Keyboard shortcuts | Backlog |
-| UI-08 | Filename/save status | Backlog |
-| UI-09 | Persist preferences | Backlog |
+| UI-07 | Keyboard shortcuts | Parent keyboard shortcut candidate |
+| UI-08 | Filename/save status | Save status candidate |
+| UI-09 | Persist preferences | Local preferences candidate |
 | UI-10 | Split-panel sizing | Backlog |
 
 ## P05
 
 | ID | Task | Status |
 |---|---|---|
-| MOB-01 | Maximize canvas | Backlog |
-| MOB-02 | Touch toolbar | Backlog |
+| MOB-01 | Maximize canvas | Full-window candidate |
+| MOB-02 | Touch toolbar | 44px toolbar controls candidate |
 | MOB-03 | Shapes bottom sheet if upstream supports | Backlog |
-| MOB-04 | Collapsible format inspector | Backlog |
+| MOB-04 | Collapsible format inspector | Inspector preference candidate |
 | MOB-05 | Pinch/pan | Backlog |
 | MOB-06 | Tap to add node | Backlog |
 | MOB-07 | Touch connections | Backlog |
 | MOB-08 | Long press | Backlog |
-| MOB-09 | Accessible save | Backlog |
-| MOB-10 | Landscape | Backlog |
+| MOB-09 | Accessible save | Save controls candidate |
+| MOB-10 | Landscape | Viewport-relative overlay candidate |
 | MOB-11 | Read-only mode | Backlog |
 | MOB-12 | iOS Safari/Android Chrome tests | Backlog |
 
