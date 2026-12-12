@@ -31,7 +31,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | WS-11 | Draft recovery | Memory and opt-in session draft candidate |
 | WS-12 | Recent diagrams | Session recent menu candidate |
 | WS-13 | Support .drawio.xml | Compound detector candidate; host dispatch pending |
-| WS-14 | Thumbnails | Backlog |
+| WS-14 | Thumbnails | Current-page on-demand preview candidate; workspace list thumbnails pending |
 
 ## P04
 
@@ -53,7 +53,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | ID | Task | Status |
 |---|---|---|
 | MOB-01 | Maximize canvas | Full-window candidate |
-| MOB-02 | Touch toolbar | 44px toolbar controls candidate |
+| MOB-02 | Touch toolbar | 44px controls and scrollable mobile toolbar candidate |
 | MOB-03 | Shapes bottom sheet if upstream supports | Backlog |
 | MOB-04 | Collapsible format inspector | Inspector preference candidate |
 | MOB-05 | Pinch/pan | Backlog |
@@ -69,8 +69,8 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 
 | ID | Task | Status |
 |---|---|---|
-| DOC-01 | Multiple pages | Backlog |
-| DOC-02 | Upstream templates | Backlog |
+| DOC-01 | Multiple pages | Explicit upstream pages mode candidate; multi-page acceptance pending |
+| DOC-02 | Upstream templates | Offline built-in chooser callback candidate; QA pending |
 | DOC-03 | Workspace templates | Workspace template load candidate |
 | DOC-04 | Duplicate | Exclusive sibling duplicate candidate |
 | DOC-05 | Clipboard import | Paste XML candidate |
@@ -79,7 +79,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | DOC-08 | PDF export if supported | Backlog |
 | DOC-09 | XML export | Export candidate; browser QA pending |
 | DOC-10 | Copy image | Export candidate; browser QA pending |
-| DOC-11 | Export to workspace | Backlog |
+| DOC-11 | Export to workspace | Guarded exclusive PNG candidate; SVG/PDF pending |
 | DOC-12 | Custom shapes | Backlog |
 
 ## P07
@@ -95,7 +95,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | AI-07 | Architecture from source | DSH model candidate; runtime QA pending |
 | AI-08 | DSH context | Backlog |
 | AI-09 | Preview proposed changes | DSH model candidate; runtime QA pending |
-| AI-10 | Before/after diff | DSH model candidate; runtime QA pending |
+| AI-10 | Before/after diff | Isolated read-only side-by-side previews candidate; runtime QA pending |
 
 ## P08
 

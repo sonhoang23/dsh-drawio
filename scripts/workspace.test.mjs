@@ -46,3 +46,15 @@ test('guarded mutation is bound to observed workspace root',async()=>{
   await assert.rejects(run({action:'save',version:'1',workspaceToken:'wrong',xml}),/root changed/);
   await assert.rejects(run({action:'create',path:'new.drawio',xml}),/root changed/);
 });
+
+test('PNG export is exclusive, root-bound and rejects non-PNG data or unsafe paths',async()=>{
+  const {run,files}=setup(),r=await run({action:'read'});
+  const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
+  const input={action:'exportPng',path:'preview.png',xml:png,workspaceToken:r.workspaceToken};
+  await assert.rejects(run({...input,workspaceToken:'bad'}),/root changed/);
+  await assert.rejects(run({...input,path:'a.drawio'}),/extension/);
+  await assert.rejects(run({...input,xml:'data:image/png;base64,YQ=='}),/PNG/);
+  assert.equal((await run(input)).path,'preview.png');
+  assert.ok(files.has('/ws/preview.png'));
+  await assert.rejects(run(input),/stale/);
+});

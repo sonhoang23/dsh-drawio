@@ -49,7 +49,7 @@ try{
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')diagnostics.push(m.text());});
     page.on('response',r=>{if(r.status()>=400)responses.push(r.status()+' '+new URL(r.url()).pathname);});
-    page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?'fixture-copy.drawio':undefined);});
+    page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?(d.message().includes('PNG')?'fixture-preview.png':'fixture-copy.drawio'):undefined);});
     await page.route('**/*',r=>{const u=r.request().url();if(u.startsWith(origin+'/')||u.startsWith('data:')||u.startsWith('blob:'))return r.continue();external.push(u);return r.abort();});
     try{
       await page.goto(origin);
@@ -64,6 +64,11 @@ try{
       assert.match(decoded,/DSH_TEST_NODE/);
       const box=await page.locator('iframe').boundingBox();assert.ok(box&&box.height>200&&box.width>200);
       if(!mobile){
+        await page.getByRole('button',{name:'Xuất',exact:true}).click();
+        await page.getByRole('button',{name:'PNG vào workspace',exact:true}).click();
+        await page.getByText('Đã xuất PNG vào workspace:',{exact:false}).waitFor({timeout:20000});
+        assert.ok(files.has('/ws/fixture-preview.png'));
+        await page.getByRole('button',{name:'Xuất',exact:true}).click();
         await page.getByRole('button',{name:'Save As',exact:true}).click();
         await page.waitForFunction(()=>window.opened.includes('fixture-copy.drawio'),{},{timeout:20000});
         assert.ok(files.has('/ws/fixture-copy.drawio'));
