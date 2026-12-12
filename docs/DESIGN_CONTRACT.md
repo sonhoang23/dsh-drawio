@@ -24,3 +24,6 @@ User explicitly enables online editor; browser displays an external editor frame
 
 ## Expanded acceptance
 Better Sidebar workbench uses registerTab and supported file viewer/action contracts. Direct file opening and saving must preserve per-tab identity, revision and dirty state. Mobile controls must use supported upstream capabilities; no invented editor APIs. Do not remove external consent until isolated local runtime is verified. AI changes require preview and explicit apply.
+
+## P02 static resource candidate
+The documented DSH WebResourceRoute interface can deliver GET/HEAD static resources on the existing listener. `lib/editor-resource.js` implements the candidate resource with version/digest path, explicit asset type/root allowlist, credential-free `Origin: null` CORS, sandbox without `allow-same-origin`, and CSP limiting resource loads to that path. It deliberately has no Host registration or default HTML entrypoint. The real browser must prove that opaque-origin asset fetches are admitted by DSH and that a dedicated MessageChannel bootstrap can deliver typed editor commands without a parent wildcard. Never use this candidate as proof of offline isolation or enable confidential documents before those tests. URL scheme/host handling behind Cloudflare and self-navigation risk require explicit QA.

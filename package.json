@@ -18,7 +18,8 @@
     "lib/index.js",
     "lib/client.js",
     "cordis.patch.yml",
-    "README.md"
+    "README.md",
+    "lib/editor-resource.js"
   ],
   "dsh": {
     "bundle": {
@@ -36,7 +37,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test scripts/check.mjs scripts/editor-archive.test.mjs",
+    "test": "node --test scripts/check.mjs scripts/editor-archive.test.mjs scripts/editor-resource.test.mjs",
     "editor:fetch": "node scripts/fetch-editor.mjs",
     "editor:verify": "node scripts/fetch-editor.mjs --verify",
     "editor:prepare": "node scripts/prepare-editor.mjs"

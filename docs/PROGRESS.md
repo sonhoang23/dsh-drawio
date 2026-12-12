@@ -57,3 +57,6 @@ Added a separate push-only CI job that fetches the pinned WAR, runs bounded stag
 
 ### P02 — real archive result and CI correction
 Run 48913349400: Node tests, build, bundle consistency, actual download, SHA-256/size verification, extraction and inventory all passed. Actual v32.8.3 archive contained 3,356 files and six license candidates (one SVG is a false-positive filename). The sole failed step was artifact upload due to GitHub account artifact-storage quota. Replaced the upload with a job summary and logs; no account settings or older artifacts changed. See UPSTREAM.md for initial license review.
+
+### P02 — restricted static resource candidate
+Implemented and added regression coverage for a version/digest-bound, read-only Fetch resource matching DSH's documented WebResourceRoute interface. Only enumerated static asset paths/types are returned; internal WAR metadata and arbitrary HTML are rejected. The index fails closed unless explicitly supplied by an audited caller. Candidate responses use an opaque sandbox policy, prefix-bound CSP and opaque-origin CORS without credentials. No Host registration or browser activation yet: the local MessageChannel transport, upstream asset dependency coverage and Cloudflare/DSH source admission still need integration and runtime testing. Previous CI 48913559893 passed both Node/build and real WAR jobs.
