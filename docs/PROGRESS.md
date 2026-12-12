@@ -46,3 +46,8 @@ User confirmed v0.1.3 Studio entry opens and approved expanded roadmap. Full edi
 
 ### P02 checkpoint — pinned acquisition
 Implemented explicit archive acquisition and verification using GitHub release asset SHA-256 and exact byte count. No automatic install or activation. Archive extraction, license inventory, sandbox and real runtime tests remain pending. Script syntax reviewed; network download and Node execution not performed in connector environment.
+
+### P02 — archive staging and inventory
+- Added bounded ZIP/WAR parser, traversal/alias/symlink/overlap rejection, per-entry CRC verification and SHA-256 pin verification before extraction. Review-only staging preserves assets and generates a digest and license-candidate inventory; no route or activation yet.
+- Previous checkpoint CI succeeded (48912428006); release metadata matches lock. New archive regression tests added; JavaScript syntax and exact browser bundle reconstruction checked before commit. New Node CI results must be checked separately.
+- Actual WAR staging, complete third-party license review, sandbox transport and DSH runtime acceptance remain pending. ENG-03/07 and SEC-01 partially implemented; no task marked complete prematurely.

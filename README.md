@@ -30,3 +30,12 @@ Node.js 22+ recommended. No runtime npm dependencies are needed for the POC; DSH
 ## Sources and attribution
 
 Editor upstream: https://github.com/jgraph/drawio, https://www.drawio.com/docs/reference/embed-mode/ . Upstream source and assets are not included in this repository. Draw.io and diagrams.net marks are owned by their respective owners. Plugin code: MIT license.
+
+## Local editor preparation (review only)
+
+```sh
+npm run editor:fetch
+npm run editor:prepare
+```
+
+The pinned WAR is verified, unpacked into an ignored review directory and inventoried by SHA-256. This does not enable the editor or change the existing consent gate. Review third-party licenses and isolation before serving assets.
