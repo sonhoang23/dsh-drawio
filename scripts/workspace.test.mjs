@@ -11,7 +11,7 @@ function setup(){
     const version=String(Number(f?.version||0)+1);files.set(t.targetKey,{type:'file',xml:b.toString(),version});return {version};
   }};
   const ctx={get:k=>({fs,sessions:{get:id=>id==='s'?{}:null},sandboxPolicy:{resolve:()=>({workspaceRoot:'/ws',mode:'workspace-write'})}})[k]};
-  const peer={principal:{kind:'owner'}},run=(input,p=peer)=>workspaceOperation(ctx,p,{sessionId:'s',path:'a.drawio',...input});
+  const peer={principal:{kind:'owner'}},run=(input,p=peer)=>workspaceOperation(ctx,p,{sessionId:'s',path:'a.drawio',workspaceToken:undefined,...input});
   return {run,files};
 }
 test('path guards support Windows and reject traversal and other files',()=>{
@@ -22,17 +22,27 @@ test('path guards support Windows and reject traversal and other files',()=>{
 test('owner read returns opaque version and guarded write refuses stale version',async()=>{
   const {run,files}=setup(),r=await run({action:'read'});
   assert.equal(r.version,'1');
-  const next=await run({action:'save',version:r.version,xml:'<mxfile/>'});
+  const next=await run({action:'save',version:r.version,workspaceToken:r.workspaceToken,xml:'<mxfile/>'});
   assert.equal(next.version,'2');
-  await assert.rejects(run({action:'save',version:'1',xml}),/stale/);
+  await assert.rejects(run({action:'save',version:'1',workspaceToken:r.workspaceToken,xml}),/stale/);
   assert.equal(files.get('/ws/a.drawio').xml,'<mxfile/>');
-  await assert.rejects(run({action:'save',xml}),/Missing version/);
+  await assert.rejects(run({action:'save',xml,workspaceToken:r.workspaceToken}),/Missing version/);
 });
 test('exclusive create, missing session, non-owner and symlink fail closed',async()=>{
   const {run}=setup();
-  await assert.rejects(run({action:'create',xml}),/stale/);
-  assert.equal((await run({action:'create',path:'new.drawio',xml})).version,'1');
+  await assert.rejects(run({action:'create',path:'/ws/a.drawio',xml}),/stale/);
+  assert.equal((await run({action:'create',path:'/ws/new.drawio',xml})).version,'1');
   await assert.rejects(run({action:'read',sessionId:'unknown'}),/session/);
   await assert.rejects(run({action:'read'}, {principal:{kind:'viewer'}}),/Owner/);
-  await assert.rejects(run({action:'create',path:'link/a.drawio',xml}),/regular/);
+  await assert.rejects(run({action:'create',path:'/ws/link/a.drawio',xml}),/regular/);
+});
+
+test('reject malformed XML and unsupported entities before filesystem writes',()=>{
+  for(const x of ['<mxfile><diagram></mxfile>','<mxfile/> <mxfile/>','<mxfile a="x" a="y"/>','<mxfile>&external;</mxfile>','<mxfile x=no/>','<mxfile><!DOCTYPE x></mxfile>'])assert.equal(diagramXml(x),false,x);
+  for(const x of ['<mxfile/>','<?xml version="1.0"?><mxfile><diagram name="A &amp; B">abc</diagram></mxfile>','<mxGraphModel><!-- comment --><root><![CDATA[<x>]]></root></mxGraphModel>'])assert.equal(diagramXml(x),true,x);
+});
+test('guarded mutation is bound to observed workspace root',async()=>{
+  const {run}=setup();
+  await assert.rejects(run({action:'save',version:'1',workspaceToken:'wrong',xml}),/root changed/);
+  await assert.rejects(run({action:'create',path:'new.drawio',xml}),/root changed/);
 });

@@ -103,12 +103,12 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 |---|---|---|
 | SEC-01 | Asset provenance | Backlog |
 | SEC-02 | Editor isolation | Backlog |
-| SEC-03 | Message validation | Backlog |
-| SEC-04 | XML validation | Backlog |
-| SEC-05 | Size limits | Backlog |
-| SEC-06 | Workspace authorization | Backlog |
-| SEC-07 | Conflict-safe writes | Backlog |
-| SEC-08 | Crash recovery | Backlog |
+| SEC-03 | Message validation | Guarded implementation; real host QA pending |
+| SEC-04 | XML validation | Guarded implementation; real host QA pending |
+| SEC-05 | Size limits | Guarded implementation; real host QA pending |
+| SEC-06 | Workspace authorization | Guarded implementation; real host QA pending |
+| SEC-07 | Conflict-safe writes | Guarded implementation; real host QA pending |
+| SEC-08 | Crash recovery | Guarded implementation; real host QA pending |
 | SEC-09 | Cloudflare QA | Backlog |
 | SEC-10 | DSH compatibility | Backlog |
 | SEC-11 | Lazy loading | Backlog |
