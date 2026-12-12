@@ -43,3 +43,6 @@
 
 ## 2026-12-12 — roadmap expansion / P02 started
 User confirmed v0.1.3 Studio entry opens and approved expanded roadmap. Full editor functionality is not yet accepted. P02 upstream discovery: latest release observed v32.8.3, asset draw.war; candidate only, not approved for shipping. Need inspect license, archive integrity, browser support and isolated serving before activation. P03–P08 backlog.
+
+### P02 checkpoint — pinned acquisition
+Implemented explicit archive acquisition and verification using GitHub release asset SHA-256 and exact byte count. No automatic install or activation. Archive extraction, license inventory, sandbox and real runtime tests remain pending. Script syntax reviewed; network download and Node execution not performed in connector environment.

@@ -36,7 +36,9 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test scripts/check.mjs"
+    "test": "node --test scripts/check.mjs",
+    "editor:fetch": "node scripts/fetch-editor.mjs",
+    "editor:verify": "node scripts/fetch-editor.mjs --verify"
   },
   "engines": {
     "node": ">=22"
