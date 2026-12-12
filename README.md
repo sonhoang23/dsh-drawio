@@ -75,3 +75,6 @@ The browser uses the existing authenticated editor bootstrap URL `/dsh-drawio/ru
 
 ### Safari / Cloudflare compatibility candidate (alpha.12)
 Local runtime explicitly disables upstream PWA, marks entrypoint scripts to opt out of Rocket Loader, sets no-transform on assets, retries known startup scripts once, and reports a bounded error in the studio. WebKit iPhone-emulated CI supplements Chromium; physical Safari/Cloudflare remain a manual acceptance gate. Pull, restart the Host, and reload Safari. If initialization still fails, send the Vietnamese Studio error (not a full runtime URL containing the asset ticket). No Cloudflare changes are required by the plugin.
+
+### Style Studio (alpha.13 candidate)
+Open **Style** to choose a preset, preview a sample, adjust stroke/font/rounding and curve, and apply to selected nodes/edges or the current page. Native graph-model transaction retains geometry and supports the editor's undo mechanism; locked/hidden/special shapes are skipped. Last settings are remembered locally. Soft Pastel is the initial panel preset, not an automatic style for new diagrams. Full-document application, actual diagram preview and advanced preset features are planned. Real runtime QA pending.

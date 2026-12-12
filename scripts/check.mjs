@@ -168,3 +168,5 @@ test('Draw.io embedded image lines are not a Drawio size violation',()=>{
   assert.match(api.workspaceInput({path:'a.drawio',largeFile:{size:xml.length,reason:'line'}}).error,/Better Sidebar/);
   assert.match(api.workspaceInput({path:'a.drawio',largeFile:{size:api.LIMIT+1,reason:'size'}}).error,/8 MiB/);
 });
+
+test('Style Studio exposes eight presets and safe defaults',()=>{assert.equal(api.STYLE_PRESETS.length,8);assert.equal(api.styleSettings('pastel',{width:.7}).width,.7);assert.equal(api.styleSettings('pastel').decision,'#FFF2CC');assert.equal(api.readStylePrefs().id,'pastel');});
