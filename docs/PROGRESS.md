@@ -106,3 +106,6 @@ Run 48917287350 passed Node/build and independent editor XML/PNG/SVG/isolation s
 
 ### P04/P08 — export correlation and zoom preference
 Upstream pinned EditorUi creates export replies containing the incoming `message`; use per-request random dshRequestId plus document epoch/format to reject stale exports, including after timeout. A 20s bounded export wait surfaces errors, and document replacement is blocked during pending operations. Added session-scoped zoom capture through documented load.zoomEvents/createLoadMessage scale and restore via load.scale. Pan/page persistence and cross-reload zoom still pending. Real client smoke remains the acceptance gate.
+
+### P08 fixture diagnostics and encoding correction
+Run 48917480788 showed the production client actually ready with no JS errors, external requests or HTTP errors. The fixture root HTML was served without a UTF-8 charset, causing Vietnamese literals to decode as Windows-1252 and the localized locator to time out. Specify UTF-8 in headers/meta, keep strict localized locators and verify the expected diagram node whether XML is compressed or uncompressed. No security relaxation or skipped checks. CI rerun pending.

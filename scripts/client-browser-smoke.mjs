@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
+import { inflateRawSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { createLocalRuntime,SESSION_PATH } from '../lib/editor-host.js';
 import { workspaceOperation,WORKSPACE_ROUTE } from '../lib/workspace.js';
@@ -23,12 +24,12 @@ const fs={
 const ctx={get:k=>({fs,sessions:{get:id=>id==='fixture'?{}:undefined},sandboxPolicy:{resolve:()=>({workspaceRoot:'/ws',mode:'workspace-write'})}})[k]};
 const assets=new Map();
 for(const [route,file] of [['/react.js','../node_modules/react/umd/react.production.min.js'],['/react-dom.js','../node_modules/react-dom/umd/react-dom.production.min.js'],['/client.js','../lib/client.js']])assets.set(route,await readFile(new URL(file,import.meta.url)));
-const html='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,#app{margin:0;height:100%;width:100%;overflow:hidden}</style></head><body><div id="app"></div><script src="/react.js"></script><script src="/react-dom.js"></script><script>window.opened=[];window.__ModuleLoader__={load(r){window.plugin=r.factory(()=>React)}};</script><script src="/client.js"></script><script>let viewer;const service={registerTab(){return()=>{}},registerFileViewer(d){viewer=d;return()=>{}},registerFileAction(){return()=>{}},openFile(scope,path){window.opened.push(path)}};window.plugin.__test.registerWorkbench(service);ReactDOM.createRoot(document.getElementById("app")).render(React.createElement(viewer.component,{scope:{sessionId:"fixture",cwd:"/ws"},path:"/ws/fixture.drawio",title:"fixture.drawio",content:'+JSON.stringify(diagram)+'}));</script></body></html>';
+const html='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,#app{margin:0;height:100%;width:100%;overflow:hidden}</style></head><body><div id="app"></div><script src="/react.js"></script><script src="/react-dom.js"></script><script>window.opened=[];window.__ModuleLoader__={load(r){window.plugin=r.factory(()=>React)}};</script><script src="/client.js"></script><script>let viewer;const service={registerTab(){return()=>{}},registerFileViewer(d){viewer=d;return()=>{}},registerFileAction(){return()=>{}},openFile(scope,path){window.opened.push(path)}};window.plugin.__test.registerWorkbench(service);ReactDOM.createRoot(document.getElementById("app")).render(React.createElement(viewer.component,{scope:{sessionId:"fixture",cwd:"/ws"},path:"/ws/fixture.drawio",title:"fixture.drawio",content:'+JSON.stringify(diagram)+'}));</script></body></html>';
 const server=createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
   try{
-    if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html'});res.end(html);return;}
-    if(assets.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript'});res.end(assets.get(req.url));return;}
+    if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);return;}
+    if(assets.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});res.end(assets.get(req.url));return;}
     const url='http://'+req.headers.host+req.url;
     if(new URL(url).pathname===SESSION_PATH){const out=await runtime.issue(new Request(url,{headers:{host:req.headers.host}}),peer);res.writeHead(out.status,Object.fromEntries(out.headers));res.end(Buffer.from(await out.arrayBuffer()));return;}
     if(req.url===WORKSPACE_ROUTE){const chunks=[];for await(const c of req)chunks.push(c);try{reply(200,await workspaceOperation(ctx,peer,JSON.parse(Buffer.concat(chunks).toString())));}catch(e){reply(e.status|| (e.code==='FS_STALE_VERSION'?409:500),{error:e.message});}return;}
@@ -57,7 +58,10 @@ try{
       await page.getByRole('button',{name:'Lưu',exact:true}).click();
       await page.waitForFunction(()=>document.body.innerText.includes('Đã lưu workspace'),{},{timeout:20000});
       assert.equal(writes,count+1);
-      assert.match(files.get('/ws/fixture.drawio').xml,/DSH_TEST_NODE/);
+      const saved=files.get('/ws/fixture.drawio').xml;
+      const compressed=/<diagram\b[^>]*>([A-Za-z0-9+/=]+)<\/diagram>/.exec(saved);
+      const decoded=compressed?decodeURIComponent(inflateRawSync(Buffer.from(compressed[1],'base64')).toString()):saved;
+      assert.match(decoded,/DSH_TEST_NODE/);
       const box=await page.locator('iframe').boundingBox();assert.ok(box&&box.height>200&&box.width>200);
       if(!mobile){
         await page.getByRole('button',{name:'Save As',exact:true}).click();

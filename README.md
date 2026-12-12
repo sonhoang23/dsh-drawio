@@ -43,3 +43,10 @@ On a compatible Better Sidebar host, `.drawio` can be opened through its registe
 
 ### Guarded workspace editing
 For compatible DSH Hosts with native fs.writeBytes and a live workspace-write session, the workspace viewer reads an opaque version and supports Save, Save As in the same directory, folder-menu create, and explicitly enabled autosave. If the Host rejects the scope, it falls back to editing a copy. Save conflicts never intentionally overwrite the stale version. Actual installed DSH write acceptance remains pending.
+
+## Candidate v0.2.0-alpha.3
+
+- The workspace editor uses authenticated native DSH fs version guards, requires an active owner session and a workspace-write policy, and falls back to copy editing when the required read capability is unavailable.
+- Save As and directory creation are exclusive creates; version conflicts preserve the draft. Browser session recovery is opt-in. PNG, restricted passive SVG, XML export and a DSH model proposal panel are available as candidates.
+- AI requests explicitly disclose the selected configured provider/model and optionally current diagram XML; no model tools or direct filesystem writes. Apply a reviewed proposal to the draft, then save explicitly.
+- No new runtime package dependencies or new ports. Existing linked installations need `git pull --ff-only` and a DSH restart; `npm run editor:fetch` is necessary only if the pinned archive is absent.
