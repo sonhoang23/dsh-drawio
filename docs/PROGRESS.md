@@ -69,3 +69,10 @@ Chromium fixture run 48914121813 passed real Draw.io init/load/XML export, paren
 
 ### P02 — local-only Studio activation candidate (v0.2.0-alpha.1)
 Switched the browser panel to automatic authenticated runtime-session acquisition and local-only iframe. Removed third-party embed and trial screen, require the pinned local archive, use nonce/source/origin-checked MessagePort commands, reject re-navigation, guard outstanding XML exports and perform browser XML parsing and byte limits. Retain import/new/download and dirty warning. The pinned WAR must be acquired once in the linked checkout (`npm run editor:fetch`); no startup download or external fallback. Previous Host adapter CI 48914702371 passed. This release candidate is not yet actual DSH/Cloudflare/mobile acceptance and no workspace writes are enabled. P02 tasks have candidate implementation, not completion; P03–P08 remain gated.
+
+### P02 CI verified; P03 host-provided read candidate
+Run 48914943529 on 3d59c033 passed Node tests, build, bundle consistency, pinned archive acquisition/preparation and real Chromium smoke. Actual DSH deployment remains unverified.
+
+Read-only inspection of Better Sidebar v0.34.0-alpha.4 public file viewer contract confirms registerFileViewer and fsRead content/size/largeFile/mtimeMs props. Added optional viewer registration for .drawio with a compound-extension detector, input validation, workspace-provided text loading, session/path-keyed editor instances and a clearly marked editable temporary copy with download only. No filesystem endpoint, workspace write or credential is added. Registration disposal is tested. Compound-extension automatic dispatch depends on the host invoking detect; real host acceptance is pending.
+
+Better Sidebar's raw write route has expectedMtimeMs, but that alone does not establish the required atomic revision comparison, workspace fence and exclusive create guarantees for this plugin. Original save, Save As, create, autosave and recovery remain disabled/backlog. No source copied from another Drawio repository. P03 partial; P04–P08 remain gated. New CI pending.

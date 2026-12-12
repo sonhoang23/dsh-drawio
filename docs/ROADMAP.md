@@ -18,19 +18,19 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 
 | ID | Task | Status |
 |---|---|---|
-| WS-01 | Open .drawio directly | Backlog |
-| WS-02 | Read workspace file | Backlog |
+| WS-01 | Open .drawio directly | Viewer candidate; DSH QA pending |
+| WS-02 | Read workspace file | Host fsRead candidate; DSH QA pending |
 | WS-03 | Save original | Backlog |
 | WS-04 | Save As | Backlog |
 | WS-05 | Create from folder menu | Backlog |
-| WS-06 | Multiple tabs | Backlog |
-| WS-07 | Dirty indicator | Backlog |
+| WS-06 | Multiple tabs | Session/path-keyed viewer candidate; DSH QA pending |
+| WS-07 | Dirty indicator | Temporary copy dirty indicator; DSH QA pending |
 | WS-08 | Unsaved close guard | Backlog |
 | WS-09 | Conflict detection | Backlog |
 | WS-10 | Optional autosave | Backlog |
 | WS-11 | Draft recovery | Backlog |
 | WS-12 | Recent diagrams | Backlog |
-| WS-13 | Support .drawio.xml | Backlog |
+| WS-13 | Support .drawio.xml | Compound detector candidate; host dispatch pending |
 | WS-14 | Thumbnails | Backlog |
 
 ## P04

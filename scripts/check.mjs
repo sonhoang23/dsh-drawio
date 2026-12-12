@@ -74,3 +74,26 @@ test('local client accepts only release-ticket path and exact opaque handshake',
   assert.equal(api.validXml('<mxfile>'+ 'é'.repeat(api.LIMIT/2)+'</mxfile>'),false);
   assert.doesNotMatch(source,/embed\.diagrams\.net/);
 });
+
+test('workspace viewer uses host fsRead, claims only Draw.io paths and unregisters',()=>{
+  const descriptors=[],off=[];
+  const dispose=api.registerWorkbench({
+    registerTab(d){descriptors.push(d);return ()=>off.push('tab');},
+    registerFileViewer(d){descriptors.push(d);return ()=>off.push('viewer');}
+  });
+  const viewer=descriptors[1];
+  assert.equal(viewer.fetchStrategy,'fsRead');
+  assert.equal(viewer.exts.join(','),'drawio');
+  assert.equal(viewer.detect('/ws/diagram.DRAWIO.XML'),true);
+  assert.equal(viewer.detect('/ws/unrelated.xml'),false);
+  assert.equal(viewer.detect('/ws/diagram.drawio.bak'),false);
+  dispose();dispose();assert.deepEqual(off,['viewer','tab']);
+});
+test('workspace input preserves host bytes and refuses absent, invalid and oversized content',()=>{
+  const xml=api.blank();
+  assert.equal(api.workspaceInput({path:'/ws/diagram.drawio',content:xml}).xml,xml);
+  assert.equal(api.workspaceInput({path:'/ws/diagram.drawio.xml',content:xml}).name,'diagram.drawio');
+  for(const p of [{path:'diagram.drawio'},{path:'diagram.drawio',content:'<script/>'},{path:'diagram.drawio',content:xml,largeFile:{size:1}},{path:'diagram.drawio',content:xml,size:api.LIMIT+1},{path:'unrelated.xml',content:xml}]){
+    assert.ok(api.workspaceInput(p).error);
+  }
+});

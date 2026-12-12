@@ -64,9 +64,9 @@ function acceptLocalHandshake(event,win,nonce){
   if(!win||event.source!==win||event.origin!==ORIGIN||!event.data||event.data.kind!=='dsh-drawio:local-bridge-v1'||event.data.nonce!==nonce||event.ports?.length!==1||typeof event.ports[0].postMessage!=='function')return null;
   return event.ports[0];
 }
-function Page() {
+function Page({initialXml, initialName, workspaceCopy=false}={}) {
   const frame=React.useRef(null),picker=React.useRef(null),port=React.useRef(null),sessionRef=React.useRef(null);
-  const life=React.useRef({}),xml=React.useRef(blank()),name=React.useRef('diagram.drawio');
+  const life=React.useRef({}),xml=React.useRef(initialXml ?? blank()),name=React.useRef(initialName ?? 'diagram.drawio');
   const modified=React.useRef(false),ready=React.useRef(false),loading=React.useRef(false),pending=React.useRef(false);
   const docEpoch=React.useRef(0),fileEpoch=React.useRef(0);
   const [session,setSession]=React.useState(null),[attempt,setAttempt]=React.useState(0);
@@ -215,18 +215,43 @@ function Page() {
   },[]);
   return h('section',{style:{display:'flex',flexDirection:'column',width:'100%',height:'100%',minWidth:0,minHeight:0,background:'#fff',color:'#17212c',fontFamily:'system-ui,sans-serif'}},
     h('header',{style:{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',padding:6,borderBottom:'1px solid #dbe1e9',flexShrink:0}},
-      btn('Mới',newFile),btn('Mở .drawio',()=>picker.current&&picker.current.click()),btn('Tải .drawio',saveDownload,{fontWeight:700}),
+      workspaceCopy?null:btn('Mới',newFile),workspaceCopy?null:btn('Mở .drawio',()=>picker.current&&picker.current.click()),btn(workspaceCopy?'Tải bản chỉnh sửa':'Tải .drawio',saveDownload,{fontWeight:700}),
       error?btn('Thử lại',()=>setAttempt(v=>v+1)):null,
       h('input',{ref:picker,type:'file',onChange:openFile,accept:'.drawio,.xml,application/xml,text/xml',style:{display:'none'}}),
       h('span',{title:label,style:{fontSize:12,maxWidth:240,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',marginLeft:'auto'}},label+(dirty?' • chưa tải về':''))),
+    workspaceCopy?h('div',{role:'note',style:{padding:'5px 8px',fontSize:12,background:'#f2f5f9',color:'#34445a'}},'Bản chỉnh sửa tạm thời · Tệp workspace gốc không bị thay đổi. Tải bản sao trước khi đóng tab.'):null,
     error?h('div',{role:'alert',style:{padding:8,background:'#fff0f0',color:'#a31313'}},error):null,
     session?h('iframe',{key:session.nonce,ref:frame,src:session.src,title:'Draw.io nội bộ',sandbox:'allow-scripts',referrerPolicy:'no-referrer',onLoad:onFrameLoad,
       style:{display:'block',flex:'1 1 auto',width:'100%',minHeight:0,minWidth:0,border:0}})
       :h('div',{role:'status',style:{flex:1,display:'grid',placeItems:'center',padding:12}},error?'Editor nội bộ chưa sẵn sàng':status),
     h('footer',{role:'status',style:{borderTop:'1px solid #dbe1e9',flexShrink:0,fontSize:11,padding:'5px 8px',color:'#5b6574'}},status+' · Draw.io nội bộ · Lưu bằng tải tệp'));
 }
+function workspaceFileKind(path) {
+  return typeof path==='string' && /\.drawio(?:\.xml)?$/i.test(path);
+}
+function workspaceInput(props) {
+  if(!workspaceFileKind(props.path))return {error:'Định dạng tệp không được hỗ trợ.'};
+  if(props.largeFile || (typeof props.size==='number'&&props.size>LIMIT))return {error:'Tệp vượt giới hạn đọc của workspace hoặc editor.'};
+  if(!validXml(props.content))return {error:'Không nhận được XML Draw.io hợp lệ từ workspace. Tệp gốc không bị thay đổi.'};
+  return {xml:props.content,name:safeName(props.title||props.path)};
+}
+function WorkspaceViewer(props) {
+  const input=workspaceInput(props);
+  if(input.error)return h('div',{role:'alert',style:{padding:12}},input.error);
+  return h(Page,{key:JSON.stringify([props.scope?.sessionId,props.scope?.cwd,props.path]),initialXml:input.xml,initialName:input.name,workspaceCopy:true});
+}
 function registerWorkbench(service) {
-  return service.registerTab({ id: 'dsh-drawio:studio', title: 'Drawio Studio', description: 'Create and edit Draw.io diagrams', icon: Icon, order: 73, component: Page });
+  const disposers=[];
+  try {
+    disposers.push(service.registerTab({ id: 'dsh-drawio:studio', title: 'Drawio Studio', description: 'Create and edit Draw.io diagrams', icon: Icon, order: 73, component: Page }));
+    if(typeof service.registerFileViewer==='function') {
+      disposers.push(service.registerFileViewer({id:'dsh-drawio:workspace',title:'Drawio Studio',exts:['drawio'],priority:90,fetchStrategy:'fsRead',detect:(path)=>workspaceFileKind(path),component:WorkspaceViewer}));
+    }
+  } catch(error) {
+    for(const off of disposers.reverse())off();
+    throw error;
+  }
+  return ()=>{for(const off of disposers.splice(0).reverse())off();};
 }
 function apply(ctx) {
   ctx.effect(() => {
@@ -251,4 +276,4 @@ exports.name = 'dsh-drawio';
 exports.inject = ['slots'];
 exports.apply = apply;
 exports.PANEL_ID = PANEL_ID;
-exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake };
+exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput };

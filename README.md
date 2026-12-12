@@ -37,3 +37,6 @@ Node.js 22+ required. CI verifies the pinned archive, tests the Host capability 
 ## Sources and attribution
 
 Editor upstream: https://github.com/jgraph/drawio, https://www.drawio.com/docs/reference/embed-mode/ . Draw.io and diagrams.net marks belong to their owners. Plugin code MIT; upstream code/assets retain their individual terms. See docs/UPSTREAM.md for pin, notices and outstanding redistribution review.
+
+### Workspace preview candidate
+On a compatible Better Sidebar host, `.drawio` can be opened through its registered `fsRead` viewer; `.drawio.xml` detection requires host sniff/dispatch support. The editor loads a temporary editable copy and downloads it explicitly; it does not save changes to the original workspace file. Host dispatch and multiple-tab behavior still require real DSH QA.
