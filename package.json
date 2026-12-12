@@ -19,7 +19,8 @@
     "lib/client.js",
     "cordis.patch.yml",
     "README.md",
-    "lib/editor-resource.js"
+    "lib/editor-resource.js",
+    "lib/editor-bridge.js"
   ],
   "dsh": {
     "bundle": {
@@ -37,10 +38,11 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node --test scripts/check.mjs scripts/editor-archive.test.mjs scripts/editor-resource.test.mjs",
+    "test": "node --test scripts/check.mjs scripts/editor-archive.test.mjs scripts/editor-resource.test.mjs scripts/editor-bridge.test.mjs",
     "editor:fetch": "node scripts/fetch-editor.mjs",
     "editor:verify": "node scripts/fetch-editor.mjs --verify",
-    "editor:prepare": "node scripts/prepare-editor.mjs"
+    "editor:prepare": "node scripts/prepare-editor.mjs",
+    "editor:smoke": "node scripts/editor-browser-smoke.mjs"
   },
   "engines": {
     "node": ">=22"
