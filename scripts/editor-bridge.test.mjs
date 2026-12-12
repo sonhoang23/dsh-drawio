@@ -15,7 +15,9 @@ test('only pinned route and safe nonce can form a local editor URL',()=>{
 });
 test('injects before upstream bootstrap and rejects changed entrypoint',()=>{
   const marker='<script src="js/bootstrap.js"></script>',html=injectLocalBridge('<html>'+marker+'</html>');
-  assert.ok(html.indexOf('local transport adapter')<html.indexOf(marker));
+  assert.ok(html.indexOf('local transport adapter')<html.indexOf('<script data-cfasync="false" src="js/bootstrap.js">'));
+  assert.ok(html.includes('window.__dshDrawioInstallStartupRetry?.()'));
+  assert.match(html,/<script data-cfasync="false" src="js\/bootstrap\.js">/);
   assert.throws(()=>injectLocalBridge('<html/>'));assert.throws(()=>injectLocalBridge(marker+marker));
   assert.doesNotMatch(html,/postMessage\([^;]*,\s*['"]\*['"]/);
 });

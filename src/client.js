@@ -139,7 +139,7 @@ function Icon({ size = 18 }) {
 }
 function localUrl(prefix,nonce){
   if(typeof prefix!=='string'||!/^\/dsh-drawio\/runtime\/v\d+\.\d+\.\d+-[a-f0-9]{64}\/[a-f0-9]{48}$/.test(prefix)||!/^[a-f0-9]{48}$/.test(nonce))throw Error('Phiên editor nội bộ không hợp lệ');
-  return prefix+'/index.html?embed=1&proto=json&spin=1&libraries=1&pages=1&saveAndExit=0&noExitBtn=1&suppressNewWindows=1&local=1&offline=1&stealth=1&dshBridge='+nonce;
+  return prefix+'/index.html?embed=1&proto=json&spin=1&libraries=1&pages=1&saveAndExit=0&noExitBtn=1&suppressNewWindows=1&local=1&offline=1&stealth=1&pwa=0&dshBridge='+nonce;
 }
 function acceptLocalHandshake(event,win,nonce){
   if(!win||event.source!==win||event.origin!==ORIGIN||!event.data||event.data.kind!=='dsh-drawio:local-bridge-v1'||event.data.nonce!==nonce||event.ports?.length!==1||typeof event.ports[0].postMessage!=='function')return null;
@@ -501,6 +501,15 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
         if(l.accepted){handshake.close();return;}
         l.accepted=true;port.current=handshake;start();return;
       }
+      const diagnostic=event.data;
+      if(!ready.current&&diagnostic?.kind==='dsh-drawio:startup-error'&&diagnostic.nonce===current.nonce){
+        const assets=['shapes-14-6-5.min.js','stencils.min.js','extensions.min.js','bootstrap.js','main.js','app.min.js','PreConfig.js','PostConfig.js'];
+        if(diagnostic.code==='bootstrap'||(diagnostic.code==='script'&&assets.includes(diagnostic.asset))){
+          invalidate();clearTimeout(timer);
+          setError(diagnostic.code==='script'?'Editor không tải được '+diagnostic.asset+'. Nhấn Thử lại.':'Draw.io gặp lỗi khởi tạo JavaScript trên trình duyệt này. Nhấn Thử lại.');
+          setStatus('Editor nội bộ chưa sẵn sàng');return;
+        }
+      }
       const data=parseEvent(event,win);
       if(!data)return;
       if(data.event==='init'){l.seenInit=true;start();return;}
@@ -589,7 +598,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
       if(alive&&!ready.current){
         invalidate();setError('Editor chưa khởi tạo được. Kiểm tra phiên bản DSH và tài nguyên đã tải.');setStatus('Không kết nối');
       }
-    },45000);
+    },90000);
     (async()=>{
       try{
         const response=await fetch(hostUrl(service,URL_EDITOR+'?origin='+encodeURIComponent(window.location.origin)),{

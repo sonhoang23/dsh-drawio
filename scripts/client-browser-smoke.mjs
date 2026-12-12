@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { inflateRawSync } from 'node:zlib';
-import { chromium } from 'playwright-core';
+import { chromium, webkit, devices } from 'playwright-core';
 import { createLocalRuntime,SESSION_PATH } from '../lib/editor-host.js';
 import { WORKSPACE_ROUTE } from '../lib/workspace.js';
 import { sessionHandler } from '../lib/session-route.js';
@@ -51,9 +51,10 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
-  browser=await chromium.launch({headless:true,executablePath:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim(),args:['--no-sandbox']});
-  for(const mobile of [false,true]){
-    const context=await browser.newContext(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}:{viewport:{width:1280,height:900}});
+  const safari=process.env.DSH_BROWSER==='webkit';
+  browser=safari?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim(),args:['--no-sandbox']});
+  for(const mobile of safari?[true]:[false,true]){
+    const context=await browser.newContext(safari?devices['iPhone 13']:mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}:{viewport:{width:1280,height:900}});
     const page=await context.newPage(),errors=[],external=[],diagnostics=[],responses=[];
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')diagnostics.push(m.text());});
@@ -120,7 +121,7 @@ try{
       assert.ok(full&&beforeFull&&full.height>beforeFull.height+50,'fullscreen must enlarge the canvas relative to the current constrained panel');
       assert.ok(full.width>=page.viewportSize().width-20,'fullscreen must occupy the viewport width');
       assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
-      console.log('Production client '+(mobile?'mobile Chromium emulation':'desktop Chromium')+' fixture passed');
+      console.log('Production client '+(mobile?(safari?'iPhone WebKit emulation':'mobile Chromium emulation'):'desktop Chromium')+' fixture passed');
     }catch(e){console.log(JSON.stringify({mobile,text:await page.locator('body').innerText().catch(()=>''),errors,external,diagnostics:diagnostics.slice(0,40),responses:responses.slice(0,30),frames:page.frames().map(f=>new URL(f.url()).pathname)},null,2));throw e;}finally{await context.close();}
   }
   const fallback=await browser.newContext({viewport:{width:1280,height:900}});

@@ -40,3 +40,6 @@ Use DSH fs service, not Better Sidebar mtime write route. Require admitted owner
 
 ### Alpha.11 authenticated shared endpoint
 GET/HEAD and POST on the established runtime-session URL are dispatched by one authenticated Host handler; only GET/HEAD issue static editor tickets and POST delegates to the existing owner-only versioned workspace handler. The legacy workspace POST remains registered. The static-ticket middleware is unchanged and cannot carry workspace requests. HTTP response marker distinguishes the plugin handler from an empty Host fallback. Browser-only copy remains fail-closed when guarded read is unavailable.
+
+### Alpha.12 runtime compatibility
+Keep opaque iframe and exact-origin, nonce-bound communication. Startup diagnostics are limited to a fixed error code and allowlisted script basename, never raw stack, ticket, file content or credentials. One cache-busting retry is allowed for the three pinned local upstream deferred scripts only. PWA disabled; HTML entry script tags opt out of Rocket Loader and asset responses declare no-transform. No proxy security bypass or external fallback.

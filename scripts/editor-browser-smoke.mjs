@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { chromium, webkit, devices } from 'playwright-core';
 import { verifyArchive,readArchive,extractEntry } from './editor-archive.mjs';
 import { createEditorResource } from '../lib/editor-resource.js';
 import { injectLocalBridge,localEditorUrl } from '../lib/editor-bridge.js';
@@ -31,12 +31,17 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 let browser;
 try{
-  browser=await chromium.launch({headless:true,executablePath:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim(),args:['--no-sandbox']});
-  const page=await browser.newPage(),unexpected=[],messages=[],missing=[];
+  const safari=process.env.DSH_BROWSER==='webkit';
+  browser=safari?await webkit.launch({headless:true}):await chromium.launch({headless:true,executablePath:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim(),args:['--no-sandbox']});
+  const page=await browser.newPage(safari?devices['iPhone 13']:{}),unexpected=[],messages=[],missing=[];
+  let retryInjected=false,retrySeen=false;
   page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')messages.push(m.text());});
   page.on('pageerror',e=>messages.push(String(e)));
   page.on('response',r=>{if(r.status()>=400)missing.push(r.status()+' '+r.url());});
-  await page.route('**/*',route=>{const url=route.request().url();if(url.startsWith(origin+'/')||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();unexpected.push(url);return route.abort();});
+  await page.route('**/*',route=>{const url=route.request().url();if(url.startsWith(origin+'/')&&new URL(url).pathname.endsWith('/js/stencils.min.js')){
+    if(new URL(url).searchParams.get('dshRetry')==='1')retrySeen=true;
+    else if(!retryInjected){retryInjected=true;return route.abort();}
+  }if(url.startsWith(origin+'/')||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();unexpected.push(url);return route.abort();});
   await page.goto(origin);
   try {
     await page.waitForFunction(()=>typeof window.state.xml==='string'&&typeof window.state.png==='string'&&typeof window.state.svg==='string',{},{timeout:45000});
@@ -53,7 +58,8 @@ try{
     });
     assert.deepEqual(isolation,{parentBlocked:true,storageBlocked:true,fetchBlocked:true});
     assert.equal(privateHits,0);assert.deepEqual(unexpected,[]);
-    console.log('Real upstream XML load/export and opaque frame isolation passed in Chromium.');
+    assert.equal(retryInjected,true);assert.equal(retrySeen,true);
+    console.log('Real upstream XML load/export, bounded script retry and opaque frame isolation passed in '+(safari?'WebKit iPhone emulation':'Chromium')+'.');
   }finally{
     console.log(JSON.stringify({events:await page.evaluate(()=>window.logs),missing:missing.slice(0,30),externalRequests:unexpected.slice(0,20),browserDiagnostics:messages.slice(0,30)},null,2));
   }

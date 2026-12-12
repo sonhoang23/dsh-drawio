@@ -16,7 +16,7 @@ jobs:
   editor-archive:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,4 +35,15 @@ jobs:
       - name: Exercise real Draw.io in isolated Chromium fixture
         run: npm run editor:smoke
       - name: Exercise production client with guarded workspace fixture
+        run: npm run editor:client-smoke
+
+      - name: Install WebKit browser and Linux runtime dependencies
+        run: npx playwright-core install --with-deps webkit
+      - name: Exercise Draw.io on WebKit (iPhone emulation)
+        env:
+          DSH_BROWSER: webkit
+        run: npm run editor:smoke
+      - name: Exercise workspace save on WebKit (iPhone emulation)
+        env:
+          DSH_BROWSER: webkit
         run: npm run editor:client-smoke

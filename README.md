@@ -72,3 +72,6 @@ For compatible DSH Hosts with native fs.writeBytes and a live workspace-write se
 
 ### Workspace routing (alpha.11)
 The browser uses the existing authenticated editor bootstrap URL `/dsh-drawio/runtime-session`: GET opens the local runtime; POST performs the existing guarded workspace operation. The separate `/dsh-drawio/workspace` POST remains for older client bundles. No unguarded writes, static-ticket API forwarding, or new port. After pulling, fully restart the DSH Host (not merely the browser) and reload the page. Inspect the runtime-session POST response for `X-DSH-Drawio-API: 1`; an empty 404/405 without that marker indicates a stale/unregistered Host route, not a successful save. Existing copy-only fallback remains available when guarded read fails.
+
+### Safari / Cloudflare compatibility candidate (alpha.12)
+Local runtime explicitly disables upstream PWA, marks entrypoint scripts to opt out of Rocket Loader, sets no-transform on assets, retries known startup scripts once, and reports a bounded error in the studio. WebKit iPhone-emulated CI supplements Chromium; physical Safari/Cloudflare remain a manual acceptance gate. Pull, restart the Host, and reload Safari. If initialization still fails, send the Vietnamese Studio error (not a full runtime URL containing the asset ticket). No Cloudflare changes are required by the plugin.

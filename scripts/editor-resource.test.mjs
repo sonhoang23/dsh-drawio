@@ -17,7 +17,7 @@ test('serves only explicit static file types with pinned cache and isolated CORS
   assert.equal(r.assetCount,2);assert.equal(x.status,200);assert.equal(await x.text(),'console.log(1)');
   assert.equal(x.headers.get('access-control-allow-origin'),'null');
   assert.equal(x.headers.get('access-control-allow-credentials'),null);
-  assert.match(x.headers.get('cache-control'),/immutable/);
+  assert.match(x.headers.get('cache-control'),/immutable, no-transform/);
   assert.match(x.headers.get('content-type'),/javascript/);
   const h=await r.req('js/main.js','HEAD');assert.equal(h.status,200);assert.equal(await h.text(),'');
   assert.equal((await r.req('js/main.js','POST')).status,405);
@@ -37,7 +37,7 @@ test('candidate entrypoint fails closed and uses an opaque sandbox when supplied
   assert.match(csp,/sandbox allow-scripts/);assert.doesNotMatch(csp,/allow-same-origin/);
   assert.match(csp,/form-action 'none'/);assert.match(csp,/frame-ancestors 'self'/);
   assert.ok(csp.includes('https://dsh.example'+editorPrefix(lock)+'/'));
-  assert.equal(x.headers.get('cache-control'),'no-store');
+  assert.equal(x.headers.get('cache-control'),'no-store, no-transform');
 });
 test('extractor failure never leaks its error or local paths',async()=>{
   const r=createEditorResource({lock,entries:fixture,extract(){throw Error('/private/path')}});
