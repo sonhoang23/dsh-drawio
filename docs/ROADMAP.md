@@ -29,7 +29,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | WS-09 | Conflict detection | Guarded implementation; runtime QA pending |
 | WS-10 | Optional autosave | Guarded implementation; runtime QA pending |
 | WS-11 | Draft recovery | Memory and opt-in session draft candidate |
-| WS-12 | Recent diagrams | Session recent registry; UI pending |
+| WS-12 | Recent diagrams | Session recent menu candidate |
 | WS-13 | Support .drawio.xml | Compound detector candidate; host dispatch pending |
 | WS-14 | Thumbnails | Backlog |
 
@@ -62,7 +62,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | MOB-08 | Long press | Backlog |
 | MOB-09 | Accessible save | Save controls candidate |
 | MOB-10 | Landscape | Viewport-relative overlay candidate |
-| MOB-11 | Read-only mode | Backlog |
+| MOB-11 | Read-only mode | Upstream readOnly candidate |
 | MOB-12 | iOS Safari/Android Chrome tests | Backlog |
 
 ## P06
@@ -71,9 +71,9 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 |---|---|---|
 | DOC-01 | Multiple pages | Backlog |
 | DOC-02 | Upstream templates | Backlog |
-| DOC-03 | Workspace templates | Backlog |
-| DOC-04 | Duplicate | Backlog |
-| DOC-05 | Clipboard import | Backlog |
+| DOC-03 | Workspace templates | Workspace template load candidate |
+| DOC-04 | Duplicate | Exclusive sibling duplicate candidate |
+| DOC-05 | Clipboard import | Paste XML candidate |
 | DOC-06 | PNG export | Export candidate; browser QA pending |
 | DOC-07 | SVG export | Export candidate; browser QA pending |
 | DOC-08 | PDF export if supported | Backlog |
@@ -101,8 +101,8 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 
 | ID | Task | Status |
 |---|---|---|
-| SEC-01 | Asset provenance | Backlog |
-| SEC-02 | Editor isolation | Backlog |
+| SEC-01 | Asset provenance | Archive provenance verified; distribution review pending |
+| SEC-02 | Editor isolation | Chromium isolation fixture passed; DSH QA pending |
 | SEC-03 | Message validation | Guarded implementation; real host QA pending |
 | SEC-04 | XML validation | Guarded implementation; real host QA pending |
 | SEC-05 | Size limits | Guarded implementation; real host QA pending |
@@ -111,5 +111,5 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | SEC-08 | Crash recovery | Guarded implementation; real host QA pending |
 | SEC-09 | Cloudflare QA | Backlog |
 | SEC-10 | DSH compatibility | Backlog |
-| SEC-11 | Lazy loading | Backlog |
-| SEC-12 | Resource cleanup | Backlog |
+| SEC-11 | Lazy loading | Lazy editor/session acquisition candidate |
+| SEC-12 | Resource cleanup | Port, ticket and timer cleanup candidate |

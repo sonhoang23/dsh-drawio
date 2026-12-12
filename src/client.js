@@ -161,14 +161,14 @@ function AiPanel({current,apply,close}){
       h('pre',{style:{whiteSpace:'pre-wrap',wordBreak:'break-all',maxHeight:180,overflow:'auto'}},result.text),
       result.kind==='proposal'?btn('Áp dụng đề xuất',()=>{if(current()!==before.current){setError('Sơ đồ đã thay đổi kể từ khi gửi yêu cầu; hãy tạo đề xuất mới.');return;}if(!validXml(result.text)){setError('XML đề xuất không hợp lệ');return;}if(window.confirm('Áp dụng vào bản nháp hiện tại? Tệp workspace chỉ đổi khi bạn lưu.')){apply(result.text);setResult(null);}}):null):null);
 }
-function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onToolbarState, onToolbarControls}={}) {
+function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onToolbarState, onToolbarControls, service, scope}={}) {
   const frame=React.useRef(null),picker=React.useRef(null),port=React.useRef(null),sessionRef=React.useRef(null);
   const life=React.useRef({}),xml=React.useRef(initialXml ?? blank()),name=React.useRef(initialName ?? 'diagram.drawio');
   const modified=React.useRef(false),ready=React.useRef(false),loading=React.useRef(false),pending=React.useRef(false);
   const docEpoch=React.useRef(0),fileEpoch=React.useRef(0),saving=React.useRef(false),base=React.useRef(workspace?.version),savedXml=React.useRef(initialXml),active=React.useRef(true),autoRef=React.useRef(false),autoTimer=React.useRef(null),saveRef=React.useRef(null);
   const [auto,setAuto]=React.useState(false),[saveState,setSaveState]=React.useState('idle');
-  const [prefs,setPrefs]=React.useState(readPrefs),[aiOpen,setAiOpen]=React.useState(false),[exportMenu,setExportMenu]=React.useState(false),[settings,setSettings]=React.useState(false),[expanded,setExpanded]=React.useState(false),[persistDraft,setPersistDraft]=React.useState(false);
-  const draftPersistRef=React.useRef(false),prefsRef=React.useRef(prefs),rootEl=React.useRef(null);
+  const [prefs,setPrefs]=React.useState(readPrefs),[readOnly,setReadOnly]=React.useState(false),[documents,setDocuments]=React.useState(false),[paste,setPaste]=React.useState(''),[aiOpen,setAiOpen]=React.useState(false),[exportMenu,setExportMenu]=React.useState(false),[settings,setSettings]=React.useState(false),[expanded,setExpanded]=React.useState(false),[persistDraft,setPersistDraft]=React.useState(false);
+  const readOnlyRef=React.useRef(false),draftPersistRef=React.useRef(false),prefsRef=React.useRef(prefs),rootEl=React.useRef(null);
   const key=workspace?draftKey(workspace.scope,workspace.workspaceToken+':'+workspace.path):null;
   const recoveryRef=React.useRef(null);
   function keepDraft(next){if(!key)return;if(!setDraft(key,{xml:next,version:base.current},draftPersistRef.current?sessionStore():null))setStatus('Không đủ bộ nhớ để lưu nháp qua reload; bản nháp trong bộ nhớ vẫn được giữ');}
@@ -189,7 +189,7 @@ function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onT
   function loadEditor(){
     if(!ready.current)return;
     pending.current=false;loading.current=true;
-    if(!send({action:'load',xml:xml.current,title:name.current,autosave:1,fit:1}))loading.current=false;
+    if(!send({action:'load',xml:xml.current,title:name.current,autosave:1,fit:1,readOnly:readOnlyRef.current}))loading.current=false;
   }
   function canDiscard(){
     return !modified.current||window.confirm('Có thay đổi chưa tải về. Bạn muốn bỏ thay đổi?');
@@ -218,7 +218,7 @@ function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onT
     }catch(e){setError('Không mở được tệp: '+String(e&&e.message||e));}
   }
   async function persist(next,mode,path){
-    if(!workspace||saving.current||!validXml(next))return;
+    if(!workspace||readOnlyRef.current||saving.current||!validXml(next))return;
     saving.current=true;setSaveState('saving');setStatus('Đang lưu workspace…');
     const epoch=docEpoch.current;
     try{
@@ -241,13 +241,34 @@ function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onT
     }finally{saving.current=false;}
   }
   function requestWorkspaceSave(mode='save',path=workspace?.path){
-    if(!workspace||saving.current||loading.current||pending.current)return;
+    if(!workspace||readOnlyRef.current||saving.current||loading.current||pending.current)return;
     if(!ready.current){setError('Editor chưa sẵn sàng; không ghi bản XML cũ.');return;}
     pending.current={epoch:docEpoch.current,name:name.current,mode,path};
     if(!send({action:'export',format:'xml'})){pending.current=false;return;}
     setStatus('Đang lấy XML mới nhất…');
   }
   saveRef.current=requestWorkspaceSave;
+  function toggleReadOnly(){
+    if(loading.current||pending.current||saving.current)return;
+    if(modified.current&&!window.confirm('Chuyển chế độ dùng bản XML gần nhất đã nhận từ editor. Tiếp tục?'))return;
+    readOnlyRef.current=!readOnlyRef.current;setReadOnly(readOnlyRef.current);loadEditor();
+  }
+  function importClipboard(){
+    if(readOnlyRef.current||loading.current||pending.current||saving.current)return;
+    if(!validXml(paste)){setError('XML clipboard không hợp lệ');return;}
+    if(!window.confirm('Thay nội dung bản nháp hiện tại bằng XML đã dán?'))return;
+    docEpoch.current++;updateXml(paste,true);loadEditor();setPaste('');setDocuments(false);setStatus('Đã nhập XML vào bản nháp');
+  }
+  async function loadTemplate(){
+    if(!workspace||readOnlyRef.current||loading.current||pending.current||saving.current)return;
+    const path=window.prompt('Đường dẫn tệp mẫu .drawio trong workspace');if(path===null)return;
+    const epoch=docEpoch.current,prior=xml.current;
+    try{const data=await workspaceRequest(workspace.scope,path,'read');if(!active.current||epoch!==docEpoch.current||xml.current!==prior)return;
+      if(data.workspaceToken!==workspace.workspaceToken||!validXml(data.xml))throw Error('Mẫu không hợp lệ hoặc workspace đã thay đổi');
+      if(!window.confirm('Nạp mẫu vào bản nháp? Tệp mẫu không bị thay đổi.'))return;
+      docEpoch.current++;updateXml(data.xml,true);loadEditor();setDocuments(false);setStatus('Đã nạp mẫu vào bản nháp');
+    }catch(e){setError(e.message);}
+  }
   function saveAs(){
     if(!workspace)return;
     const input=window.prompt('Tên tệp mới (cùng thư mục)',name.current.replace(/\.drawio$/i,'')+'-copy.drawio');
@@ -312,6 +333,7 @@ function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onT
       }
       if(loading.current)return;
       if(data.event==='autosave'){
+        if(readOnlyRef.current)return;
         if(typeof data.xml==='string'&&data.xml!==xml.current&&updateXml(data.xml,true)){
           setStatus(workspace?'Có thay đổi chưa lưu':'Có thay đổi chưa tải về');
           if(workspace&&autoRef.current){clearTimeout(autoTimer.current);autoTimer.current=setTimeout(()=>{if(autoRef.current&&modified.current)saveRef.current?.();},1800);}
@@ -345,6 +367,7 @@ function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onT
         return;
       }
       if(data.event==='save'){
+        if(readOnlyRef.current)return;
         if(typeof data.xml==='string'&&updateXml(data.xml,false)){
           if(workspace){if(!saving.current)void persist(data.xml,'save',workspace.path);return;}
           downloadXml(data.xml,name.current);setStatus('Đã yêu cầu tải xuống (chưa lưu workspace)');
@@ -419,12 +442,17 @@ function Page({initialXml, initialName, workspaceCopy=false, workspace=null, onT
   React.useEffect(()=>{if(!workspace)return;onToolbarControls?.({setMode(){},save(){saveRef.current?.();}});return()=>onToolbarControls?.(null);},[]);
   return h('section',{ref:rootEl,style:{display:'flex',flexDirection:'column',width:'100%',height:'100%',minWidth:0,minHeight:0,background:prefs.theme==='dark'?'#181b20':'#fff',color:prefs.theme==='dark'?'#e8edf4':'#17212c',fontFamily:'system-ui,sans-serif',...(expanded?{position:'fixed',inset:0,width:'100vw',height:'100dvh',zIndex:2147483000}: {})}},
     h('header',{style:{display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',padding:6,borderBottom:'1px solid #dbe1e9',flexShrink:0}},
-      workspaceCopy?null:btn('Mới',newFile),workspaceCopy?null:btn('Mở .drawio',()=>picker.current&&picker.current.click()),workspace?btn('Lưu',()=>requestWorkspaceSave(),{fontWeight:700}):null,workspace?btn('Save As',saveAs):null,btn(workspaceCopy?'Tải bản sao':'Tải .drawio',saveDownload),workspace?h('label',{style:{fontSize:12}},h('input',{type:'checkbox',checked:auto,onChange:e=>{autoRef.current=e.target.checked;setAuto(e.target.checked);if(!e.target.checked)clearTimeout(autoTimer.current);}}),' Tự lưu'):null,
-      btn('AI',()=>setAiOpen(v=>!v)),btn('Xuất',()=>setExportMenu(v=>!v)),btn(expanded?'Thu nhỏ':'Toàn màn hình',()=>setExpanded(v=>!v)),btn('Cài đặt',()=>setSettings(v=>!v)),error?btn('Thử lại',()=>setAttempt(v=>v+1)):null,
+      workspaceCopy?null:btn('Mới',newFile),workspaceCopy?null:btn('Mở .drawio',()=>picker.current&&picker.current.click()),workspace&&!readOnly?btn('Lưu',()=>requestWorkspaceSave(),{fontWeight:700}):null,workspace&&!readOnly?btn('Save As',saveAs):null,btn(workspaceCopy?'Tải bản sao':'Tải .drawio',saveDownload),workspace?h('label',{style:{fontSize:12}},h('input',{type:'checkbox',checked:auto,onChange:e=>{autoRef.current=e.target.checked;setAuto(e.target.checked);if(!e.target.checked)clearTimeout(autoTimer.current);}}),' Tự lưu'):null,
+      btn(readOnly?'Chỉnh sửa':'Chỉ đọc',toggleReadOnly),btn('Tài liệu',()=>setDocuments(v=>!v)),!readOnly?btn('AI',()=>setAiOpen(v=>!v)):null,btn('Xuất',()=>setExportMenu(v=>!v)),btn(expanded?'Thu nhỏ':'Toàn màn hình',()=>setExpanded(v=>!v)),btn('Cài đặt',()=>setSettings(v=>!v)),error?btn('Thử lại',()=>setAttempt(v=>v+1)):null,
       recoveryRef.current?btn('Tải nháp cũ',()=>downloadXml(recoveryRef.current.xml,name.current)):null,
       h('input',{ref:picker,type:'file',onChange:openFile,accept:'.drawio,.xml,application/xml,text/xml',style:{display:'none'}}),
       h('span',{title:label,style:{fontSize:12,maxWidth:240,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',marginLeft:'auto'}},label+(dirty?' • chưa lưu':''))),
-    aiOpen?h(AiPanel,{current:()=>xml.current,apply:next=>{if(loading.current||pending.current||saving.current){setError('Editor đang xử lý');return;}docEpoch.current++;updateXml(next,true);loadEditor();setStatus('Đã áp dụng đề xuất vào bản nháp');},close:()=>setAiOpen(false)}):null,
+    documents?h('div',{style:{padding:8,display:'grid',gap:6,maxHeight:'35vh',overflow:'auto'}},
+      h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},workspace&&!readOnly?btn('Nạp mẫu workspace',loadTemplate):null,workspace&&!readOnly?btn('Nhân bản / Save As',saveAs):null),
+      !readOnly?h('textarea',{value:paste,onChange:e=>setPaste(e.target.value),rows:3,placeholder:'Dán XML Draw.io từ clipboard',style:{width:'100%',boxSizing:'border-box'}}):null,
+      !readOnly?btn('Nhập XML',importClipboard):null,
+      (workspace?.scope||scope)&&service?h('div',null,h('strong',null,'Sơ đồ gần đây'),[...recentDiagrams.values()].filter(r=>r.scope.sessionId===(workspace?.scope||scope).sessionId).reverse().map(r=>h('div',{key:r.path},btn(r.path,()=>service.openFile?.(r.scope,r.path))))):null):null,
+    aiOpen&&!readOnly?h(AiPanel,{current:()=>xml.current,apply:next=>{if(loading.current||pending.current||saving.current){setError('Editor đang xử lý');return;}docEpoch.current++;updateXml(next,true);loadEditor();setStatus('Đã áp dụng đề xuất vào bản nháp');},close:()=>setAiOpen(false)}):null,
     exportMenu?h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,padding:6}},btn('PNG',()=>exportImage('png')),btn('SVG',()=>exportImage('svg')),btn('Copy PNG',()=>exportImage('png',true)),btn('XML',saveDownload)):null,
     settings?h('div',{style:{display:'flex',flexWrap:'wrap',gap:8,padding:8,alignItems:'center',fontSize:13}},
       h('label',null,'Language ',h('select',{value:prefs.lang,onChange:e=>changePrefs({...prefs,lang:e.target.value})},h('option',{value:'vi'},'Tiếng Việt'),h('option',{value:'en'},'English'))),
@@ -458,7 +486,7 @@ function WorkspaceDocument({props,service}){
   },[]);
   if(doc)return h(Page,{initialXml:doc.xml,initialName:safeName(props.title||props.path),workspaceCopy:true,
     workspace:{scope:props.scope,path:doc.path,version:doc.version,workspaceToken:doc.workspaceToken,open:path=>service.openFile?.(props.scope,path)},
-    onToolbarState:props.onToolbarState,onToolbarControls:props.onToolbarControls});
+    onToolbarState:props.onToolbarState,onToolbarControls:props.onToolbarControls,service,scope:props.scope});
   if(failure){
     const input=workspaceInput(props);
     return h('div',{style:{display:'flex',flexDirection:'column',height:'100%',minHeight:0}},h('div',{role:'alert',style:{padding:8}},failure+' · Chỉ chỉnh sửa bản sao.'),
@@ -473,7 +501,7 @@ function WorkspaceViewer(props,service){
 function registerWorkbench(service) {
   const disposers=[];
   try {
-    disposers.push(service.registerTab({ id: 'dsh-drawio:studio', title: 'Drawio Studio', description: 'Create and edit Draw.io diagrams', icon: Icon, order: 73, component: Page }));
+    disposers.push(service.registerTab({ id: 'dsh-drawio:studio', title: 'Drawio Studio', description: 'Create and edit Draw.io diagrams', icon: Icon, order: 73, component: props=>h(Page,{service,scope:props?.scope}) }));
     if(typeof service.registerFileViewer==='function') {
       disposers.push(service.registerFileViewer({id:'dsh-drawio:workspace',title:'Drawio Studio',exts:['drawio'],priority:90,fetchStrategy:'fsRead',detect:(path)=>workspaceFileKind(path),component:props=>WorkspaceViewer(props,service)}));
     }

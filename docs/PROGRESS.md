@@ -94,3 +94,6 @@ All four preceding CI runs passed, including PNG/SVG smoke 48916645292. Added an
 
 ### P07 — DSH native model proposal candidate
 Added owner-only authenticated AI catalog and one-shot proposal endpoint via documented ctx.llm.listProviders/listModels/stream. Explicit model and consent, bounded prompts/context/output, no tool schemas or filesystem writes, terminal-success and XML gates. UI supports generate/edit/analyze and conversion prompts from pasted Markdown/Mermaid/mindmap/source; shows before/after XML and requires explicit apply to draft with stale-draft check. This is a textual preview, not a rendered side-by-side graph diff. No automatic DSH conversation/source context collection; compressed diagram understanding, model availability and installed runtime need real QA. Node mock tests added; CI pending. Prior root-binding and XML CI 48916795467 passed.
+
+### P05/P06 — document menu and native read-only mode
+Fixed the generated bundle newline mismatch from CI 48917024076 (Node tests and editor browser fixture passed; build-consistency check failed). Added explicit upstream load.readOnly, workspace template loading with root-binding and confirmation, exclusive sibling duplicate, XML paste and scoped recent-file menu. No original template file is modified. All code remains in dsh-drawio. Actual DSH runtime and CI pending.
