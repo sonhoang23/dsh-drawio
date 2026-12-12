@@ -100,3 +100,6 @@ Fixed the generated bundle newline mismatch from CI 48917024076 (Node tests and 
 
 ### P08 — production client browser acceptance fixture
 Added browser test using actual built React client, actual pinned editor runtime, Host ticket adapter and guarded workspace API over a fake DSH fs provider. Exercises desktop and 390px touch/mobile Chromium emulation, save, Save As, stale-version rejection and full-window layout. This is not actual Android Chrome or iOS Safari and does not prove installed DSH fs version or Cloudflare compatibility. Test-only React/browser dependencies are pinned in CI; no production dependencies or additional server. Tightened read-only controls. CI results pending.
+
+### P08 client fixture follow-up
+Run 48917287350 passed Node/build and independent editor XML/PNG/SVG/isolation smoke, but production client fixture timed out waiting for ready. Removed unnecessary handshake-vs-iframe-load ordering dependency: retain the nonce-validated port on either arrival order and begin only after frame load, init and handshake all arrive. Added bounded diagnostics to the fixture; root cause still to be confirmed by CI. No ready claim until the test passes.

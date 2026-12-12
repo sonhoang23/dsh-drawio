@@ -44,8 +44,10 @@ try{
   browser=await chromium.launch({headless:true,executablePath:execFileSync('which',['google-chrome'],{encoding:'utf8'}).trim(),args:['--no-sandbox']});
   for(const mobile of [false,true]){
     const context=await browser.newContext(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}:{viewport:{width:1280,height:900}});
-    const page=await context.newPage(),errors=[],external=[];
+    const page=await context.newPage(),errors=[],external=[],diagnostics=[],responses=[];
     page.on('pageerror',e=>errors.push(String(e)));
+    page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')diagnostics.push(m.text());});
+    page.on('response',r=>{if(r.status()>=400)responses.push(r.status()+' '+new URL(r.url()).pathname);});
     page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?'fixture-copy.drawio':undefined);});
     await page.route('**/*',r=>{const u=r.request().url();if(u.startsWith(origin+'/')||u.startsWith('data:')||u.startsWith('blob:'))return r.continue();external.push(u);return r.abort();});
     try{
@@ -70,6 +72,6 @@ try{
       const full=await page.locator('iframe').boundingBox();assert.ok(full&&full.height>=box.height-20);
       assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
       console.log('Production client '+(mobile?'mobile Chromium emulation':'desktop Chromium')+' fixture passed');
-    }finally{await context.close();}
+    }catch(e){console.log(JSON.stringify({mobile,text:await page.locator('body').innerText().catch(()=>''),errors,external,diagnostics:diagnostics.slice(0,40),responses:responses.slice(0,30),frames:page.frames().map(f=>new URL(f.url()).pathname)},null,2));throw e;}finally{await context.close();}
   }
 }finally{runtime.dispose();if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
