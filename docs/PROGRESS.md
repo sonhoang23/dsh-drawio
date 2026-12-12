@@ -146,3 +146,6 @@ Eight presets, semantic colors for basic shapes, responsive panel, sample previe
 
 ### P09 extended candidate (alpha.14)
 Detached uncompressed multi-page snapshot transform, isolated before/after preview and explicit full-document application with guarded snapshot restore (native history resets). Custom palette, local named presets/favorites, JSON import/export, selection extraction, new-document native defaults, AI style context and separate selected sibling grid layout. Alpha.13 unit job passed; archive job failed installing WebKit (48944068242). Alpha.14 tests added; browser and DSH/device/Cloudflare acceptance remain pending. Grid is not hierarchical routing. No new runtime dependency or route.
+
+### P09 QA hardening (alpha.15)
+Confirmed alpha.13 real Chromium editor + desktop/mobile client fixtures passed; WebKit installation failed because ubuntu-latest now selects Ubuntu 26.04, unsupported by pinned Playwright 1.56.1. Pin CI runner to Ubuntu 24.04; retain WebKit acceptance tests. Extend production client fixture to apply Soft Pastel, create actual snapshot preview (desktop), then verify persisted native fillColor; no physical device claim. Snapshot preview carries selected page, stale document restore cleared, grid respects locked/hidden ancestors. CI for this revision pending.

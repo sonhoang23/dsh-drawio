@@ -346,11 +346,11 @@ function StylePanel({apply,close,command,result,restore,canRestore,service}){
   h('label',null,h('input',{type:'checkbox',checked:lock,onChange:e=>{setLock(e.target.checked);command('default',e.target.checked?s:null,'page');}}),' Giữ style mặc định cho node mới trong editor'),
   h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},btn('Xem trước sơ đồ thực tế',()=>command('preview',s,scope)),btn('Áp dụng style',()=>apply(s,scope),{fontWeight:700}),canRestore?btn('Khôi phục trước đổi toàn tài liệu',restore):null,btn('Căn lưới vùng chọn',()=>{if(window.confirm('Căn lại vị trí các node cùng nhóm được chọn? Có thể Undo.'))command('layout',s,'selected');})),
   notice?h('div',{role:'status'},notice):null,
-  result?.kind==='preview'?h('div',null,h('small',null,'Snapshot tại thời điểm yêu cầu; không đổi bản đang sửa.'),h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:8}},...[[result.before,'Trước'],[result.after,'Sau']].map(([value,title])=>h('div',{key:title},h('strong',null,title),h('div',{style:{height:260,border:'1px solid #aeb8c5'}},h(Page,{key:result.id+title,initialXml:value,initialName:title,previewOnly:true,service})))))):null,
+  result?.kind==='preview'?h('div',null,h('small',null,'Snapshot tại thời điểm yêu cầu; không đổi bản đang sửa.'),h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:8}},...[[result.before,'Trước'],[result.after,'Sau']].map(([value,title])=>h('div',{key:title},h('strong',null,title),h('div',{style:{height:260,border:'1px solid #aeb8c5'}},h(Page,{key:result.id+title,initialXml:value,initialName:title,initialPage:result.page||0,previewOnly:true,service})))))):null,
   h('small',null,'Style giữ hình học; căn lưới là thao tác bố cục riêng.'));
 }
 
-function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, workspace=null, onToolbarState, onToolbarControls, service, scope}={}) {
+function Page({initialXml, initialName, initialPage=0, previewOnly=false, workspaceCopy=false, workspace=null, onToolbarState, onToolbarControls, service, scope}={}) {
   const frame=React.useRef(null),picker=React.useRef(null),port=React.useRef(null),sessionRef=React.useRef(null);
   const exportTimer=React.useRef(null),startRef=React.useRef(null),life=React.useRef({}),xml=React.useRef(initialXml ?? blank()),name=React.useRef(initialName ?? 'diagram.drawio');
   const modified=React.useRef(false),ready=React.useRef(false),loading=React.useRef(false),pending=React.useRef(false);
@@ -421,6 +421,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
   }
   function replaceDoc(next,fileName){
     if(!updateXml(next,false))return;
+    styleBackupRef.current=null;setStyleBackup(null);setStyleResult(null);
     docEpoch.current++;pending.current=false;
     name.current=fileName;setLabel(fileName);loadEditor();
   }
@@ -608,9 +609,9 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
         const request=pending.current;
         if(data.nonce!==current.nonce||request?.mode!=='style'||request.id!==data.id||request.epoch!==docEpoch.current)return;
         clearPending();
-        if(data.error||!Number.isSafeInteger(data.count)||data.count<0){setError('Không thể áp dụng style. Kiểm tra quyền chỉnh sửa và vùng chọn.');return;}
+        if(data.error||!Number.isSafeInteger(data.count)||data.count<0){setError('Không thực hiện được thao tác Style Studio. Kiểm tra quyền chỉnh sửa, phạm vi và vùng chọn.');return;}
         // The pinned editor's existing model CHANGE listener publishes autosave XML.
-        if(request.kind==='preview'){if(validXml(data.before)&&validXml(data.after)){setStyleResult({kind:'preview',id:data.id,before:data.before,after:data.after});setStatus('Đã tạo bản xem trước');}else setError('Snapshot không hợp lệ');return;}
+        if(request.kind==='preview'){if(validXml(data.before)&&validXml(data.after)){setStyleResult({kind:'preview',id:data.id,before:data.before,after:data.after,page:Number.isInteger(data.page)&&data.page>=0&&data.page<50?data.page:0});setStatus('Đã tạo bản xem trước');}else setError('Snapshot không hợp lệ');return;}
         if(request.kind==='extract'){try{setStyleResult({kind:'extract',style:checkedStyle(data.style)});setStatus('Đã trích xuất style');}catch(e){setError(e.message);}return;}
         if(request.kind==='default'){setStatus('Editor nội bộ sẵn sàng · Đã cập nhật style node mới');return;}
         if(request.kind==='document'){if(request.prior!==xml.current||!validXml(data.before)||!validXml(data.after)){setError('Sơ đồ đã thay đổi hoặc snapshot không hợp lệ; hãy thử lại');return;}if(!data.count){setStatus('Không có ô phù hợp');return;}const backup={before:data.before,after:data.after};styleBackupRef.current=backup;setStyleBackup(backup);docEpoch.current++;updateXml(data.after,true);loadEditor();return;}
@@ -704,7 +705,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
         if(!response.ok)throw Error(response.status===503?'Chưa có bản Draw.io nội bộ. Trong thư mục plugin, chạy npm run editor:fetch rồi thử lại.':'DSH chưa cấp được phiên editor ('+response.status+').');
         const data=await response.json();
         const nonce=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
-        const p=prefsRef.current,theme=p.theme==='auto'?hostTheme():p.theme;editorThemeRef.current=theme;const src=hostUrl(service,localUrl(data.prefix,nonce))+'&lang='+p.lang+'&dark='+(theme==='dark'?'1':'0')+(p.compact?'&format=0':'')+(viewState(key)?'&page='+viewState(key).page:'');
+        const p=prefsRef.current,theme=p.theme==='auto'?hostTheme():p.theme;editorThemeRef.current=theme;const src=hostUrl(service,localUrl(data.prefix,nonce))+'&lang='+p.lang+'&dark='+(theme==='dark'?'1':'0')+(p.compact?'&format=0':'')+(viewState(key)?'&page='+viewState(key).page:previewOnly?'&page='+initialPage:'');
         if(!alive||life.current.invalid)return;
         const current={nonce,src};sessionRef.current=current;setSession(current);
       }catch(e){

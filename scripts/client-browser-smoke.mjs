@@ -70,6 +70,11 @@ try{
       await page.getByRole('button',{name:'Zoom +',exact:true}).click();
       await page.waitForFunction(before=>Object.keys(sessionStorage).some(k=>k.startsWith('dsh-drawio:view:')&&JSON.parse(sessionStorage.getItem(k)).scale!==before),zoomBefore,{timeout:15000});
       await page.getByRole('button',{name:'Công cụ',exact:true}).click();
+      await page.getByRole('button',{name:'Style',exact:true}).click();
+      await page.getByRole('button',{name:'Áp dụng style',exact:true}).click();
+      await page.getByText('Đã áp dụng style cho',{exact:false}).waitFor({timeout:20000});
+      if(!mobile){await page.getByRole('button',{name:'Xem trước sơ đồ thực tế',exact:true}).click();await page.getByText('Snapshot tại thời điểm yêu cầu',{exact:false}).waitFor({timeout:20000});assert.equal(await page.locator('iframe').count(),3);}
+      await page.getByRole('button',{name:'Style',exact:true}).click();
       const count=writes;
       await page.getByRole('button',{name:'Lưu',exact:true}).click();
       await page.waitForFunction(()=>document.body.innerText.includes('Đã lưu workspace'),{},{timeout:20000});
@@ -77,7 +82,7 @@ try{
       const saved=files.get('/ws/fixture.drawio').xml;
       const compressed=/<diagram\b[^>]*>([A-Za-z0-9+/=]+)<\/diagram>/.exec(saved);
       const decoded=compressed?decodeURIComponent(inflateRawSync(Buffer.from(compressed[1],'base64')).toString()):saved;
-      assert.match(decoded,/DSH_TEST_NODE/);
+      assert.match(decoded,/DSH_TEST_NODE/);assert.match(decoded,/fillColor=#DAE8FC/i);
       const pages=[...saved.matchAll(/<diagram\b[^>]*>([A-Za-z0-9+/=]+)<\/diagram>/g)];
       assert.match(pages.length?pages.map(p=>decodeURIComponent(inflateRawSync(Buffer.from(p[1],'base64')).toString())).join('\n'):saved,/DSH_SECOND_PAGE/);
       const box=await page.locator('iframe').boundingBox();assert.ok(box&&box.height>200&&box.width>200);

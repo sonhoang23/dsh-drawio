@@ -126,6 +126,6 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | ST-06 | Custom presets, favorites, JSON import/export, extract style | Candidate |
 | ST-07 | New-document default, new-node style lock, AI style context | Candidate; native insertion defaults |
 | ST-08 | Auto layout separate from style | Candidate; selected sibling grid |
-| ST-09 | Desktop/mobile/Cloudflare and save/undo regression | Pending CI and actual runtime |
+| ST-09 | Desktop/mobile/Cloudflare and save/undo regression | Browser regression extended, CI and actual runtime pending |
 
 Dependency: ST-01–04 → initial ST-09 acceptance → ST-05–07 → ST-08. No new trust boundary or runtime dependencies. Style does not mutate geometry or directly save files.
