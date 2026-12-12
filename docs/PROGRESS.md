@@ -40,3 +40,6 @@
 - User screenshot after v0.1.2 still lacks Drawio in the Better Sidebar workbench. Read-only inspection of the installed Better Sidebar family and Mermaid Studio confirms Start/More extension tabs use `betterSidebar.registerTab`, distinct from core `sidebar.panellist`.
 - Register a visible Drawio Studio extension tab through the optional Better Sidebar service, with lifecycle disposal; retain the core panel for other layouts. No other repositories changed.
 - Mock registration and disposal passed; real DSH runtime and CI not yet verified. POC remains online-only and download-only.
+
+## 2026-12-12 — roadmap expansion / P02 started
+User confirmed v0.1.3 Studio entry opens and approved expanded roadmap. Full editor functionality is not yet accepted. P02 upstream discovery: latest release observed v32.8.3, asset draw.war; candidate only, not approved for shipping. Need inspect license, archive integrity, browser support and isolated serving before activation. P03–P08 backlog.

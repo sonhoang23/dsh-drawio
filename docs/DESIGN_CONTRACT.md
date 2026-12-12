@@ -21,3 +21,6 @@ Accept only `.drawio`/`.xml` XML diagram data within configured byte limits and 
 ## P01 behavior
 
 User explicitly enables online editor; browser displays an external editor frame. P01 supports import/new/save to local download. The Apply/Save response and autosave update the in-memory XML draft. Close/reload with dirty draft requires confirmation. No automatic remote upload API, no workspace modification, no iframe outside `embed.diagrams.net`.
+
+## Expanded acceptance
+Better Sidebar workbench uses registerTab and supported file viewer/action contracts. Direct file opening and saving must preserve per-tab identity, revision and dirty state. Mobile controls must use supported upstream capabilities; no invented editor APIs. Do not remove external consent until isolated local runtime is verified. AI changes require preview and explicit apply.

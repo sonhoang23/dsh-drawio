@@ -21,3 +21,6 @@ The new repository is independent from all previous personal DSH diagram plugins
 - **P03**: workspace open/save, conflict control and recovery.
 - **P04**: desktop/mobile, Cloudflare, security regression and packaging.
 - **P05**: optional templates/export/AI after core functionality is stable.
+
+## Approved expanded roadmap (2026-12-12)
+P02 local runtime; P03 workspace; P04 desktop; P05 mobile; P06 documents/export; P07 AI; P08 QA/release. The detailed task inventory in ROADMAP.md supersedes the original P04/P05 grouping. Keep the repository independent. Prioritize native workspace editing and safe local runtime before optional features.

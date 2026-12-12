@@ -1,12 +1,115 @@
-# ROADMAP
+# ROADMAP — approved 2026-12-12
 
-| Phase | Work | Acceptance | Status |
-|---|---|---|---|
-| P00 | Validate DSH bundle/client contract and Draw.io JSON embed protocol, write planning docs | Source references, independent repo | Implemented |
-| P01 | React sidebar POC, explicit opt-in remote editor, XML import/download, origin checks, tests | Test suite + real DSH smoke test | Implemented; runtime unverified |
-| P02 | Pin and package upstream static webapp through existing DSH web origin | Offline page loads without extra host/port; license and CSP checks | Backlog |
-| P03 | Workspace scoped read/create/save and version conflict protection | Open/edit/save/reload on workspace file, no silent overwrite | Backlog |
-| P04 | Mobile and desktop UX + security/Cloudflare tests and install docs | iOS/Android/desktop acceptance | Backlog |
-| P05 | Export templates, AI-assisted diagrams | Only after stable P04 | Later |
+P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; full editor acceptance pending. P02 → P03 → P04 → P05 → P06 → P07 → P08. Security gates apply throughout, not deferred to P08.
 
-**Blocking dependency:** P02 must validate the way DSH serves HTML/JS editor resources. The current client plugin assets route serves only images/fonts, not arbitrary upstream app trees. Do not bypass DSH authentication or sandbox isolation to work around this.
+## P02
+
+| ID | Task | Status |
+|---|---|---|
+| ENG-01 | Remove trial screen after local editor passes isolation gate | Backlog |
+| ENG-02 | Auto-open editor | Backlog |
+| ENG-03 | Package pinned upstream assets | Backlog |
+| ENG-04 | Remove external embed dependency | Backlog |
+| ENG-05 | No extra engine/port/hostname | Backlog |
+| ENG-06 | Offline external-network independence | Backlog |
+| ENG-07 | Upstream version management | Backlog |
+
+## P03
+
+| ID | Task | Status |
+|---|---|---|
+| WS-01 | Open .drawio directly | Backlog |
+| WS-02 | Read workspace file | Backlog |
+| WS-03 | Save original | Backlog |
+| WS-04 | Save As | Backlog |
+| WS-05 | Create from folder menu | Backlog |
+| WS-06 | Multiple tabs | Backlog |
+| WS-07 | Dirty indicator | Backlog |
+| WS-08 | Unsaved close guard | Backlog |
+| WS-09 | Conflict detection | Backlog |
+| WS-10 | Optional autosave | Backlog |
+| WS-11 | Draft recovery | Backlog |
+| WS-12 | Recent diagrams | Backlog |
+| WS-13 | Support .drawio.xml | Backlog |
+| WS-14 | Thumbnails | Backlog |
+
+## P04
+
+| ID | Task | Status |
+|---|---|---|
+| UI-01 | Theme sync | Backlog |
+| UI-02 | Vietnamese/English | Backlog |
+| UI-03 | Minimal toolbar | Backlog |
+| UI-04 | Fullscreen | Backlog |
+| UI-05 | Collapsible inspectors | Backlog |
+| UI-06 | Remember viewport/page | Backlog |
+| UI-07 | Keyboard shortcuts | Backlog |
+| UI-08 | Filename/save status | Backlog |
+| UI-09 | Persist preferences | Backlog |
+| UI-10 | Split-panel sizing | Backlog |
+
+## P05
+
+| ID | Task | Status |
+|---|---|---|
+| MOB-01 | Maximize canvas | Backlog |
+| MOB-02 | Touch toolbar | Backlog |
+| MOB-03 | Shapes bottom sheet if upstream supports | Backlog |
+| MOB-04 | Collapsible format inspector | Backlog |
+| MOB-05 | Pinch/pan | Backlog |
+| MOB-06 | Tap to add node | Backlog |
+| MOB-07 | Touch connections | Backlog |
+| MOB-08 | Long press | Backlog |
+| MOB-09 | Accessible save | Backlog |
+| MOB-10 | Landscape | Backlog |
+| MOB-11 | Read-only mode | Backlog |
+| MOB-12 | iOS Safari/Android Chrome tests | Backlog |
+
+## P06
+
+| ID | Task | Status |
+|---|---|---|
+| DOC-01 | Multiple pages | Backlog |
+| DOC-02 | Upstream templates | Backlog |
+| DOC-03 | Workspace templates | Backlog |
+| DOC-04 | Duplicate | Backlog |
+| DOC-05 | Clipboard import | Backlog |
+| DOC-06 | PNG export | Backlog |
+| DOC-07 | SVG export | Backlog |
+| DOC-08 | PDF export if supported | Backlog |
+| DOC-09 | XML export | Backlog |
+| DOC-10 | Copy image | Backlog |
+| DOC-11 | Export to workspace | Backlog |
+| DOC-12 | Custom shapes | Backlog |
+
+## P07
+
+| ID | Task | Status |
+|---|---|---|
+| AI-01 | Prompt to diagram | Backlog |
+| AI-02 | Prompt editing | Backlog |
+| AI-03 | Diagram analysis | Backlog |
+| AI-04 | Markdown conversion | Backlog |
+| AI-05 | Mermaid conversion | Backlog |
+| AI-06 | Mindmap conversion | Backlog |
+| AI-07 | Architecture from source | Backlog |
+| AI-08 | DSH context | Backlog |
+| AI-09 | Preview proposed changes | Backlog |
+| AI-10 | Before/after diff | Backlog |
+
+## P08
+
+| ID | Task | Status |
+|---|---|---|
+| SEC-01 | Asset provenance | Backlog |
+| SEC-02 | Editor isolation | Backlog |
+| SEC-03 | Message validation | Backlog |
+| SEC-04 | XML validation | Backlog |
+| SEC-05 | Size limits | Backlog |
+| SEC-06 | Workspace authorization | Backlog |
+| SEC-07 | Conflict-safe writes | Backlog |
+| SEC-08 | Crash recovery | Backlog |
+| SEC-09 | Cloudflare QA | Backlog |
+| SEC-10 | DSH compatibility | Backlog |
+| SEC-11 | Lazy loading | Backlog |
+| SEC-12 | Resource cleanup | Backlog |
