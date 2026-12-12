@@ -58,3 +58,13 @@ test('PNG export is exclusive, root-bound and rejects non-PNG data or unsafe pat
   assert.ok(files.has('/ws/preview.png'));
   await assert.rejects(run(input),/stale/);
 });
+
+test('workspace SVG supports a strict passive subset and rejects active or external markup',async()=>{
+  const {run,files}=setup(),r=await run({action:'read'});
+  const input={action:'exportSvg',path:'preview.svg',workspaceToken:r.workspaceToken};
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#fff"/><text x="1" y="2">A &amp; B</text></svg>';
+  assert.equal((await run({...input,xml:svg})).path,'preview.svg');
+  assert.equal(files.get('/ws/preview.svg').xml,svg);
+  await assert.rejects(run({...input,xml:svg}),/stale/);
+  for(const xml of ['<svg><script/></svg>','<svg><foreignObject/></svg>','<svg onload="x"/>','<svg><use href="https://external.test/a"/></svg>','<svg><use href="&#x68;ttps://external.test/a"/></svg>','<svg><rect style="fill:url(https://external.test/a)"/></svg>','<svg><rect style="fill:u\\72l(https://external.test/a)"/></svg>','<svg xmlns="http://evil.test"/>','<svg><image href="data:image/svg+xml;base64,AA"/></svg>'])await assert.rejects(run({...input,path:'bad.svg',xml}),/passive/);
+});

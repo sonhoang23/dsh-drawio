@@ -61,3 +61,5 @@ For compatible DSH Hosts with native fs.writeBytes and a live workspace-write se
 
 - **AI → Lấy ngữ cảnh phiên DSH** fetches up to six recent user/assistant text messages from the current live session, shows editable text, and only passes it to the chosen provider after consent. No system messages or tool results.
 - Workspace view restoration remembers the last observed page index and zoom within the browser session. Pure pan or page changes that emit no supported event are not captured.
+
+- **PDF tất cả trang** exports up to 30 pages as local raster A4 PDF (32 MiB aggregate image cap); vector PDF is not claimed. **SVG vào workspace** accepts only a strictly passive SVG subset and exclusively creates a sibling; complex or active SVG is rejected, use PNG.

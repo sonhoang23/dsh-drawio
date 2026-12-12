@@ -63,38 +63,54 @@ function imageBlob(format,data){
 }
 // A self-contained raster PDF, one A4 page, no server or remote conversion.
 // The JPEG is produced locally from the editor's bounded PNG export.
-function pdfFromJpeg(jpeg,width,height){
-  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height>16000000||jpeg.length<4||jpeg.length>LIMIT||jpeg[0]!==255||jpeg[1]!==216||jpeg[jpeg.length-2]!==255||jpeg[jpeg.length-1]!==217)throw Error('Ảnh PDF không hợp lệ');
-  const pageWidth=width>height?842:595,pageHeight=width>height?595:842;
-  const scale=Math.min((pageWidth-48)/width,(pageHeight-48)/height),w=width*scale,h=height*scale;
-  const commands='q\n'+w.toFixed(3)+' 0 0 '+h.toFixed(3)+' '+((pageWidth-w)/2).toFixed(3)+' '+((pageHeight-h)/2).toFixed(3)+' cm\n/Im0 Do\nQ\n';
+function pdfFromPages(pages){
+  if(!Array.isArray(pages)||!pages.length||pages.length>30)throw Error('PDF hỗ trợ tối đa 30 trang mỗi lần');
+  let total=0;
+  for(const {jpeg,width,height} of pages){
+    if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height>16000000||jpeg.length<4||jpeg.length>LIMIT||jpeg[0]!==255||jpeg[1]!==216||jpeg[jpeg.length-2]!==255||jpeg[jpeg.length-1]!==217)throw Error('Ảnh PDF không hợp lệ');
+    total+=jpeg.length;if(total>32*1024*1024)throw Error('PDF vượt giới hạn 32 MiB ảnh');
+  }
   const chunks=[],offsets=[0];let length=0;
   function add(v){const bytes=typeof v==='string'?Uint8Array.from(v,ch=>ch.charCodeAt(0)):v;chunks.push(bytes);length+=bytes.length;}
   function object(id,...data){offsets[id]=length;add(id+' 0 obj\n');for(const part of data)add(part);add('\nendobj\n');}
   add('%PDF-1.4\n');
   object(1,'<< /Type /Catalog /Pages 2 0 R >>');
-  object(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  object(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pageWidth+' '+pageHeight+'] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
-  object(4,'<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n',jpeg,'\nendstream');
-  object(5,'<< /Length '+commands.length+' >>\nstream\n',commands,'endstream');
-  const xref=length;
-  add('xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+  object(2,'<< /Type /Pages /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] /Count '+pages.length+' >>');
+  pages.forEach(({jpeg,width,height},i)=>{
+    const id=3+i*3,pageWidth=width>height?842:595,pageHeight=width>height?595:842;
+    const scale=Math.min((pageWidth-48)/width,(pageHeight-48)/height),w=width*scale,h=height*scale;
+    const commands='q\n'+w.toFixed(3)+' 0 0 '+h.toFixed(3)+' '+((pageWidth-w)/2).toFixed(3)+' '+((pageHeight-h)/2).toFixed(3)+' cm\n/Im0 Do\nQ\n';
+    object(id,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pageWidth+' '+pageHeight+'] /Resources << /XObject << /Im0 '+(id+1)+' 0 R >> >> /Contents '+(id+2)+' 0 R >>');
+    object(id+1,'<< /Type /XObject /Subtype /Image /Width '+width+' /Height '+height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n',jpeg,'\nendstream');
+    object(id+2,'<< /Length '+commands.length+' >>\nstream\n',commands,'endstream');
+  });
+  const xref=length,size=offsets.length;
+  add('xref\n0 '+size+'\n0000000000 65535 f \n'+offsets.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+size+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
   const result=new Uint8Array(length);let cursor=0;for(const chunk of chunks){result.set(chunk,cursor);cursor+=chunk.length;}return result;
 }
-async function pngToPdf(blob){
+function pdfFromJpeg(jpeg,width,height){return pdfFromPages([{jpeg,width,height}]);}
+async function pngToJpeg(blob){
   const header=new DataView(await blob.slice(0,24).arrayBuffer()),width=header.getUint32(16),height=header.getUint32(20);
   if(!width||!height||width*height>16000000||width>8192||height>8192)throw Error('Ảnh quá lớn để xuất PDF nội bộ');
-  const url=URL.createObjectURL(blob);let image;
+  const url=URL.createObjectURL(blob);
   try{
-    image=await new Promise((resolve,reject)=>{const el=new Image();el.onload=()=>resolve(el);el.onerror=()=>reject(Error('Không đọc được ảnh PNG'));el.src=url;});
+    const image=await new Promise((resolve,reject)=>{const el=new Image();el.onload=()=>resolve(el);el.onerror=()=>reject(Error('Không đọc được ảnh PNG'));el.src=url;});
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
     const ctx=canvas.getContext('2d');if(!ctx)throw Error('Không tạo được canvas PDF');
     ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.drawImage(image,0,0);
     const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.92));
     canvas.width=0;canvas.height=0;
     if(!jpeg)throw Error('Không mã hóa được ảnh PDF');
-    return new Blob([pdfFromJpeg(new Uint8Array(await jpeg.arrayBuffer()),width,height)],{type:'application/pdf'});
+    return {jpeg:new Uint8Array(await jpeg.arrayBuffer()),width,height};
   }finally{URL.revokeObjectURL(url);}
+}
+async function pngToPdf(blob){return new Blob([pdfFromPages([await pngToJpeg(blob)])],{type:'application/pdf'});}
+function diagramPageIds(xml){
+  const root=new DOMParser().parseFromString(xml,'application/xml').documentElement;
+  if(root.localName==='mxGraphModel')return [null];
+  const pages=[...root.children].filter(el=>el.localName==='diagram'),ids=pages.map(el=>el.getAttribute('id'));
+  if(!pages.length||pages.length>30||(pages.length>1&&ids.some(id=>!id||id.length>256))||new Set(ids).size!==ids.length)throw Error('Không thể xác định trang hoặc sơ đồ vượt 30 trang');
+  return ids;
 }
 function downloadBlob(blob,name){
   const url=URL.createObjectURL(blob),link=document.createElement('a');
@@ -142,12 +158,14 @@ function newDiagramPath(parent,input){
   const file=/\.drawio(?:\.xml)?$/i.test(raw)?raw:raw+'.drawio';
   return parent?parent.replace(/[\\/]+$/,'')+'/'+file:file;
 }
-function pngSiblingPath(path,input){
+function imageSiblingPath(path,input,format='png'){
+  if(!['png','svg'].includes(format))throw Error('Định dạng ảnh không hợp lệ');
   const raw=String(input||'').trim();
   if(!raw||/[\\/:<>|?*"\x00-\x1f]/.test(raw)||/[. ]$/.test(raw)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(raw)||raw==='.'||raw==='..')throw Error('Tên ảnh không hợp lệ');
-  const file=/\.png$/i.test(raw)?raw:raw+'.png',p=path.replace(/\\/g,'/'),i=p.lastIndexOf('/');
+  const file=raw.toLowerCase().endsWith('.'+format)?raw:raw+'.'+format,p=path.replace(/\\/g,'/'),i=p.lastIndexOf('/');
   return i<0?file:p.slice(0,i+1)+file;
 }
+function pngSiblingPath(path,input){return imageSiblingPath(path,input,'png');}
 function siblingPath(path,input){const p=path.replace(/\\/g,'/');const i=p.lastIndexOf('/');return newDiagramPath(i<0?'':p.slice(0,i),input);}
 // Session-local recovery only; persistence across reload is explicitly opt-in.
 const draftCache=new Map(), recentDiagrams=new Map();
@@ -371,11 +389,23 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
     if(!requestExport({format,currentPage:true,asText:format==='svg'},{epoch:docEpoch.current,name:name.current,mode:mode||(copy?'copyImage':'image'),path,format}))return;
     setStatus('Đang xuất '+format.toUpperCase()+'…');
   }
-  function exportWorkspacePng(){
+  function exportWorkspaceImage(format){
     if(!workspace||readOnlyRef.current||saving.current)return;
-    const input=window.prompt('Tên ảnh PNG mới (cùng thư mục)',safeName(name.current).replace(/\.drawio$/i,'.png'));
+    const input=window.prompt('Tên ảnh '+format.toUpperCase()+' mới (cùng thư mục)',safeName(name.current).replace(/\.drawio$/i,'.'+format));
     if(input===null)return;
-    try{exportImage('png',false,'workspacePng',pngSiblingPath(workspace.path,input));}catch(e){setError(e.message);}
+    try{exportImage(format,false,'workspaceImage',imageSiblingPath(workspace.path,input,format));}catch(e){setError(e.message);}
+  }
+  function exportAllPdf(){
+    if(!ready.current||loading.current||pending.current||saving.current)return;
+    if(requestExport({format:'xml'},{epoch:docEpoch.current,name:name.current,mode:'pdfStart'}))setStatus('Đang lấy danh sách trang…');
+  }
+  function pdfNext(job){
+    if(!active.current||docEpoch.current!==job.epoch||xml.current!==job.snapshot){setError('Sơ đồ đã thay đổi; xuất PDF lại để bảo đảm đồng nhất');return;}
+    if(job.pages.length===job.ids.length){
+      try{downloadBlob(new Blob([pdfFromPages(job.pages)],{type:'application/pdf'}),safeName(job.name).replace(/\.drawio$/i,'-all.pdf'));setStatus('Đã yêu cầu tải PDF '+job.pages.length+' trang');}catch(e){setError(e.message);}return;
+    }
+    const pageId=job.ids[job.pages.length];
+    if(requestExport({format:'png',currentPage:false,...(pageId?{pageId}:{})},{epoch:job.epoch,name:job.name,mode:'pdfPage',format:'png',job}))setStatus('Đang xuất PDF '+(job.pages.length+1)+'/'+job.ids.length+'…');
   }
   function chooseTemplate(){
     if(!ready.current||readOnlyRef.current||loading.current||pending.current||saving.current)return;
@@ -454,22 +484,24 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
       }
       if(data.event==='export'&&['png','svg'].includes(data.format)){
         const request=pending.current;
-        if(!request||request.epoch!==docEpoch.current||request.id!==data.message?.dshRequestId||request.format!==data.format||!['image','copyImage','workspacePng','thumbnail','pdf'].includes(request.mode))return;
+        if(!request||request.epoch!==docEpoch.current||request.id!==data.message?.dshRequestId||request.format!==data.format||!['image','copyImage','workspaceImage','thumbnail','pdf','pdfPage'].includes(request.mode))return;
         clearPending();
         rememberView(key,data);
         try{
           const blob=imageBlob(data.format,data.data);
-          if(request.mode==='pdf'){
+          if(request.mode==='pdfPage'){
+            const job=request.job;pngToJpeg(blob).then(image=>{if(!active.current)return;if(pending.current||loading.current||saving.current){setError('Có thao tác khác trong lúc xuất PDF; hãy thử lại');return;}job.pages.push(image);if(job.pages.reduce((sum,p)=>sum+p.jpeg.length,0)>32*1024*1024)throw Error('PDF vượt giới hạn 32 MiB ảnh');pdfNext(job);}).catch(e=>{if(active.current)setError(e.message);});
+          }else if(request.mode==='pdf'){
             setStatus('Đang tạo PDF A4…');
             pngToPdf(blob).then(pdf=>{if(active.current){downloadBlob(pdf,safeName(request.name).replace(/\.drawio$/i,'.pdf'));setStatus('Đã yêu cầu tải PDF A4');}}).catch(e=>{if(active.current)setError(e.message);});
           }else if(request.mode==='thumbnail'){
             if(thumbnailUrl.current)URL.revokeObjectURL(thumbnailUrl.current);
             thumbnailUrl.current=URL.createObjectURL(blob);setThumbnail(thumbnailUrl.current);setStatus('Đã tạo ảnh xem trước trang hiện tại');
-          }else if(request.mode==='workspacePng'){
+          }else if(request.mode==='workspaceImage'){
             if(!workspace||saving.current||readOnlyRef.current)return;
             saving.current=true;
-            workspaceRequest(workspace.scope,request.path,'exportPng',data.data,undefined,undefined,workspace.workspaceToken)
-              .then(result=>{if(active.current)setStatus('Đã xuất PNG vào workspace: '+result.path);})
+            workspaceRequest(workspace.scope,request.path,data.format==='svg'?'exportSvg':'exportPng',data.format==='svg'?data.data:data.data,undefined,undefined,workspace.workspaceToken)
+              .then(result=>{if(active.current)setStatus('Đã xuất '+data.format.toUpperCase()+' vào workspace: '+result.path);})
               .catch(e=>{if(active.current)setError(e.message);})
               .finally(()=>{saving.current=false;});
           }else if(request.mode==='copyImage'){
@@ -487,6 +519,9 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
         if(!request||request.epoch!==docEpoch.current||request.format||request.id!==data.message?.dshRequestId)return;
         clearPending();
         if(typeof data.xml==='string'&&updateXml(data.xml,false)){
+          if(request.mode==='pdfStart'){
+            try{pdfNext({epoch:request.epoch,name:request.name,snapshot:data.xml,ids:diagramPageIds(data.xml),pages:[]});}catch(e){setError(e.message);}return;
+          }
           if(workspace&&request.mode!=='download'){void persist(data.xml,request.mode,request.path);return;}
           downloadXml(data.xml,request.name);setStatus(workspace?'Đã tải bản sao; tệp gốc không đổi':'Đã yêu cầu tải xuống (chưa lưu workspace)');
         }else setError('Không nhận được XML hợp lệ từ editor.');
@@ -585,7 +620,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
       !readOnly?btn('Nhập XML',importClipboard):null,
       (workspace?.scope||scope)&&service?h('div',null,h('strong',null,'Sơ đồ gần đây'),[...recentDiagrams.values()].filter(r=>r.scope.sessionId===(workspace?.scope||scope).sessionId).reverse().map(r=>h('div',{key:r.path},btn(r.path,()=>service.openFile?.(r.scope,r.path))))):null):null,
     aiOpen&&!readOnly?h(AiPanel,{scope:workspace?.scope||scope,current:()=>xml.current,apply:next=>{if(loading.current||pending.current||saving.current){setError('Editor đang xử lý');return;}docEpoch.current++;updateXml(next,true);loadEditor();setStatus('Đã áp dụng đề xuất vào bản nháp');},close:()=>setAiOpen(false)}):null,
-    exportMenu?h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,padding:6}},btn('PNG',()=>exportImage('png')),btn('SVG',()=>exportImage('svg')),btn('Copy PNG',()=>exportImage('png',true)),btn('PDF A4',()=>exportImage('png',false,'pdf')),workspace&&!readOnly?btn('PNG vào workspace',exportWorkspacePng):null,btn('XML',saveDownload)):null,
+    exportMenu?h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,padding:6}},btn('PNG',()=>exportImage('png')),btn('SVG',()=>exportImage('svg')),btn('Copy PNG',()=>exportImage('png',true)),btn('PDF A4',()=>exportImage('png',false,'pdf')),btn('PDF tất cả trang',exportAllPdf),workspace&&!readOnly?btn('PNG vào workspace',()=>exportWorkspaceImage('png')):null,workspace&&!readOnly?btn('SVG vào workspace',()=>exportWorkspaceImage('svg')):null,btn('XML',saveDownload)):null,
     settings?h('div',{style:{display:'flex',flexWrap:'wrap',gap:8,padding:8,alignItems:'center',fontSize:13}},
       h('label',null,'Language ',h('select',{value:prefs.lang,onChange:e=>changePrefs({...prefs,lang:e.target.value})},h('option',{value:'vi'},'Tiếng Việt'),h('option',{value:'en'},'English'))),
       h('label',null,'Theme ',h('select',{value:prefs.theme,onChange:e=>changePrefs({...prefs,theme:e.target.value})},h('option',{value:'auto'},'Theo DSH'),h('option',{value:'light'},'Light'),h('option',{value:'dark'},'Dark'))),
@@ -675,4 +710,4 @@ exports.name = 'dsh-drawio';
 exports.inject = ['slots'];
 exports.apply = apply;
 exports.PANEL_ID = PANEL_ID;
-exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, validView, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };
+exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, pdfFromPages, imageSiblingPath, validView, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };

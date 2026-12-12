@@ -76,6 +76,10 @@ try{
         assert.equal(pdf.suggestedFilename(),'fixture.pdf');
         const pdfBytes=await readFile(await pdf.path());assert.match(pdfBytes.subarray(0,8).toString(),/^%PDF-1\.4/);
         assert.ok(pdfBytes.toString('latin1').includes('%%EOF'));
+        const allDownload=page.waitForEvent('download',{timeout:60000});
+        await page.getByRole('button',{name:'PDF tất cả trang',exact:true}).click();
+        const allPdf=await allDownload;assert.equal(allPdf.suggestedFilename(),'fixture-all.pdf');
+        assert.match((await readFile(await allPdf.path())).toString('latin1'),/\/Count 2/);
         await page.getByRole('button',{name:'Xuất',exact:true}).click();
         await page.getByRole('button',{name:'Tài liệu',exact:true}).click();
         await page.getByRole('button',{name:'Ảnh xem trước',exact:true}).click();

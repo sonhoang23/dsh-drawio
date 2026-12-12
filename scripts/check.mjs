@@ -142,3 +142,13 @@ test('viewport capture only accepts finite scale and bounded zero-based page',()
   assert.equal(view.scale,1.25);assert.equal(view.page,2);
   for(const data of [{scale:Infinity,currentPage:0},{scale:1,currentPage:-1},{scale:0,currentPage:0},{scale:1,currentPage:1.5}])assert.equal(api.validView(data),null);
 });
+
+test('multi-page raster PDF has ordered page objects and correct xref',()=>{
+  const jpeg=Uint8Array.from([255,216,0,255,217]);
+  const pdf=Buffer.from(api.pdfFromPages([{jpeg,width:640,height:480},{jpeg,width:480,height:640}])).toString('latin1');
+  assert.match(pdf,/\/Kids \[3 0 R 6 0 R\] \/Count 2/);
+  assert.match(pdf,/\/MediaBox \[0 0 595 842\]/);
+  assert.match(pdf,/xref\n0 9/);
+  assert.throws(()=>api.pdfFromPages([]));
+  assert.equal(api.imageSiblingPath('folder/a.drawio','image','svg'),'folder/image.svg');
+});

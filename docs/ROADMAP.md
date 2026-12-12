@@ -76,10 +76,10 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | DOC-05 | Clipboard import | Paste XML candidate |
 | DOC-06 | PNG export | Export candidate; browser QA pending |
 | DOC-07 | SVG export | Export candidate; browser QA pending |
-| DOC-08 | PDF export if supported | Local single-page A4 raster PDF candidate; vector/multipage PDF not implemented |
+| DOC-08 | PDF export if supported | Local current-page and all-page A4 raster PDF candidate; vector PDF not implemented |
 | DOC-09 | XML export | Export candidate; browser QA pending |
 | DOC-10 | Copy image | Export candidate; browser QA pending |
-| DOC-11 | Export to workspace | Guarded exclusive PNG candidate; SVG/PDF pending |
+| DOC-11 | Export to workspace | Guarded exclusive PNG and strict passive SVG candidates; PDF workspace pending |
 | DOC-12 | Custom shapes | Backlog |
 
 ## P07
