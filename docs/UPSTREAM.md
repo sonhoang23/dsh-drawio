@@ -15,3 +15,6 @@ GitHub release https://github.com/jgraph/drawio/releases/tag/v32.8.3 lists draw.
 
 ## Archive review workflow
 Upstream tag LICENSE is Apache-2.0; this does not establish the licensing of every bundled third-party asset. GitHub release metadata matches editor-lock.json. Run `npm run editor:fetch` followed by `npm run editor:prepare` to stage the exact archive in `.editor-cache/review-<sha256>/`. Inspect `inventory.json` and third-party notices before enabling any serving or redistribution. Never expose WEB-INF/META-INF or arbitrary archive paths as web resources.
+
+## Actual WAR review (CI run 48913349400)
+3,356 extracted files; license candidates: `img/LICENSE`, `shapes/LICENSE`, `stencils/LICENSE`, `templates/LICENSE`, `js/libavoid-js/LICENSE`, and `img/lib/sap/Third_Party.svg` (filename false positive). At the pinned source tag, image/shape/stencil notices restrict incorporation into Atlassian products and marketplaces; templates are CC BY 4.0; libavoid-js is LGPL 2.1. Preserve notices and attribution and verify corresponding-source/relinking obligations for any distribution; plugin MIT does not supersede upstream terms. Compare exact archive license bytes, review remaining bundled dependencies and obtain release compliance before shipping. The WAR remains locally acquired, not vendored.

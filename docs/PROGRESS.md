@@ -54,3 +54,6 @@ Implemented explicit archive acquisition and verification using GitHub release a
 
 ### P02 — real upstream artifact verification in CI
 Added a separate push-only CI job that fetches the pinned WAR, runs bounded staging, prints license candidates, and retains only the inventory as a short-lived artifact. The actual archive and extracted editor are not uploaded or served. Results pending until this workflow completes.
+
+### P02 — real archive result and CI correction
+Run 48913349400: Node tests, build, bundle consistency, actual download, SHA-256/size verification, extraction and inventory all passed. Actual v32.8.3 archive contained 3,356 files and six license candidates (one SVG is a false-positive filename). The sole failed step was artifact upload due to GitHub account artifact-storage quota. Replaced the upload with a job summary and logs; no account settings or older artifacts changed. See UPSTREAM.md for initial license review.

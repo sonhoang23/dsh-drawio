@@ -27,10 +27,6 @@ jobs:
       - name: Report archive and license inventory
         run: |
           node --input-type=module -e 'import {readFileSync} from "node:fs"; const lock=JSON.parse(readFileSync("editor-lock.json")); const inv=JSON.parse(readFileSync(".editor-cache/review-"+lock.sha256+"/inventory.json")); console.log(JSON.stringify({version:inv.version,files:inv.files.length,licenses:inv.licenses},null,2))'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: editor-inventory
-          path: .editor-cache/review-*/inventory.json
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
+      - name: Summarize inventory without artifact storage
+        run: |
+          node --input-type=module -e 'import {readFileSync,appendFileSync} from "node:fs"; const lock=JSON.parse(readFileSync("editor-lock.json")); const inv=JSON.parse(readFileSync(".editor-cache/review-"+lock.sha256+"/inventory.json")); appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Draw.io archive "+inv.version+"\n\nVerified files: "+inv.files.length+"\n\nLicense candidates:\n"+inv.licenses.map(x=>"- "+x.path+" ("+x.sha256+")").join("\n")+"\n")'
