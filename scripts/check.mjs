@@ -119,3 +119,20 @@ test('draft cache is scoped, validates XML and supports explicit storage',()=>{
   assert.equal(api.getDraft(other,storage),null);assert.equal(memory.size,1);
   api.setDraft(key,null,storage);assert.equal(api.getDraft(key,storage),null);
 });
+
+test('raster PDF has valid header, page size, xref and bounded image dimensions',()=>{
+  const jpeg=Uint8Array.from([255,216,0,255,217]);
+  const pdf=Buffer.from(api.pdfFromJpeg(jpeg,640,480)).toString('latin1');
+  assert.match(pdf,/^%PDF-1\.4/);
+  assert.match(pdf,/\/MediaBox \[0 0 842 595\]/);
+  const xref=Number(/startxref\n(\d+)/.exec(pdf)[1]);
+  assert.equal(pdf.slice(xref,xref+4),'xref');
+  const lines=pdf.slice(xref).split('\n');
+  for(let i=1;i<=5;i++){const offset=Number(lines[i+2].slice(0,10));assert.equal(pdf.slice(offset,offset+7),i+' 0 obj');}
+  assert.throws(()=>api.pdfFromJpeg(jpeg,10000,10000));
+  assert.throws(()=>api.pdfFromJpeg(Uint8Array.from([1,2,3,4]),100,100));
+});
+test('PNG sibling filenames reject path separators and device names',()=>{
+  assert.equal(api.pngSiblingPath('folder/a.drawio','preview'),'folder/preview.png');
+  for(const name of ['../outside','CON','a/b','a\\b',''])assert.throws(()=>api.pngSiblingPath('a.drawio',name));
+});

@@ -50,3 +50,11 @@ For compatible DSH Hosts with native fs.writeBytes and a live workspace-write se
 - Save As and directory creation are exclusive creates; version conflicts preserve the draft. Browser session recovery is opt-in. PNG, restricted passive SVG, XML export and a DSH model proposal panel are available as candidates.
 - AI requests explicitly disclose the selected configured provider/model and optionally current diagram XML; no model tools or direct filesystem writes. Apply a reviewed proposal to the draft, then save explicitly.
 - No new runtime package dependencies or new ports. Existing linked installations need `git pull --ff-only` and a DSH restart; `npm run editor:fetch` is necessary only if the pinned archive is absent.
+
+
+### Document export and appearance (alpha.5)
+- **Xuất → PNG vào workspace** creates a new sibling image; it refuses an existing filename and is bound to the observed workspace root. SVG/XML downloads remain available.
+- **Xuất → PDF A4** creates a local raster PDF of the current page, fitted to portrait or landscape A4. No remote conversion, vector or multi-page PDF export.
+- **Tài liệu → Ảnh xem trước** renders a current-page preview on demand. **Mẫu Draw.io** uses the pinned editor's built-in chooser; availability depends on local assets.
+- **Cài đặt → Theme → Theo DSH** follows DSH's resolved theme. Dirty editor reloads are deferred to protect changes.
+- The AI compare button opens two isolated read-only previews; the proposal is not saved until explicitly applied and saved.

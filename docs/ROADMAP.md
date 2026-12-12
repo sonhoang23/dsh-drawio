@@ -37,7 +37,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 
 | ID | Task | Status |
 |---|---|---|
-| UI-01 | Theme sync | Backlog |
+| UI-01 | Theme sync | DSH ThemePresenter DOM contract candidate; clean editor follows host, dirty editor defers reload |
 | UI-02 | Vietnamese/English | Editor locale preference candidate |
 | UI-03 | Minimal toolbar | Compact controls candidate |
 | UI-04 | Fullscreen | Full-window mode candidate |
@@ -76,7 +76,7 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | DOC-05 | Clipboard import | Paste XML candidate |
 | DOC-06 | PNG export | Export candidate; browser QA pending |
 | DOC-07 | SVG export | Export candidate; browser QA pending |
-| DOC-08 | PDF export if supported | Backlog |
+| DOC-08 | PDF export if supported | Local single-page A4 raster PDF candidate; vector/multipage PDF not implemented |
 | DOC-09 | XML export | Export candidate; browser QA pending |
 | DOC-10 | Copy image | Export candidate; browser QA pending |
 | DOC-11 | Export to workspace | Guarded exclusive PNG candidate; SVG/PDF pending |

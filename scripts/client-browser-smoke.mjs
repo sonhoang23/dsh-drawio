@@ -11,7 +11,7 @@ const lock=JSON.parse(await readFile(new URL('../editor-lock.json',import.meta.u
 const war=await readFile(new URL('../.editor-cache/draw.war',import.meta.url));
 const runtime=createLocalRuntime({lock,loadArchive:async()=>war});
 const peer={principal:{kind:'owner'},signal:new AbortController().signal};
-const diagram='<mxfile><diagram id="fixture" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="DSH_TEST_NODE" vertex="1" parent="1"><mxGeometry x="20" y="20" width="100" height="40" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>';
+const diagram='<mxfile><diagram id="fixture" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="DSH_TEST_NODE" vertex="1" parent="1"><mxGeometry x="20" y="20" width="100" height="40" as="geometry"/></mxCell></root></mxGraphModel></diagram><diagram id="fixture2" name="Page-2"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="3" value="DSH_SECOND_PAGE" vertex="1" parent="1"><mxGeometry x="20" y="20" width="100" height="40" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>';
 const files=new Map([['/ws',{type:'directory'}],['/ws/fixture.drawio',{type:'file',xml:diagram,version:'v1'}]]);
 let writes=0;
 const fs={
@@ -62,13 +62,26 @@ try{
       const compressed=/<diagram\b[^>]*>([A-Za-z0-9+/=]+)<\/diagram>/.exec(saved);
       const decoded=compressed?decodeURIComponent(inflateRawSync(Buffer.from(compressed[1],'base64')).toString()):saved;
       assert.match(decoded,/DSH_TEST_NODE/);
+      const pages=[...saved.matchAll(/<diagram\b[^>]*>([A-Za-z0-9+/=]+)<\/diagram>/g)];
+      assert.match(pages.length?pages.map(p=>decodeURIComponent(inflateRawSync(Buffer.from(p[1],'base64')).toString())).join('\n'):saved,/DSH_SECOND_PAGE/);
       const box=await page.locator('iframe').boundingBox();assert.ok(box&&box.height>200&&box.width>200);
       if(!mobile){
         await page.getByRole('button',{name:'Xuất',exact:true}).click();
         await page.getByRole('button',{name:'PNG vào workspace',exact:true}).click();
         await page.getByText('Đã xuất PNG vào workspace:',{exact:false}).waitFor({timeout:20000});
         assert.ok(files.has('/ws/fixture-preview.png'));
+        const downloading=page.waitForEvent('download',{timeout:30000});
+        await page.getByRole('button',{name:'PDF A4',exact:true}).click();
+        const pdf=await downloading;
+        assert.equal(pdf.suggestedFilename(),'fixture.pdf');
+        const pdfBytes=await readFile(await pdf.path());assert.match(pdfBytes.subarray(0,8).toString(),/^%PDF-1\.4/);
+        assert.ok(pdfBytes.toString('latin1').includes('%%EOF'));
         await page.getByRole('button',{name:'Xuất',exact:true}).click();
+        await page.getByRole('button',{name:'Tài liệu',exact:true}).click();
+        await page.getByRole('button',{name:'Ảnh xem trước',exact:true}).click();
+        await page.getByRole('img',{name:'Ảnh xem trước trang hiện tại'}).waitFor({timeout:20000});
+        await page.waitForFunction(()=>[...document.images].some(i=>i.alt==='Ảnh xem trước trang hiện tại'&&i.naturalWidth>0));
+        await page.getByRole('button',{name:'Tài liệu',exact:true}).click();
         await page.getByRole('button',{name:'Save As',exact:true}).click();
         await page.waitForFunction(()=>window.opened.includes('fixture-copy.drawio'),{},{timeout:20000});
         assert.ok(files.has('/ws/fixture-copy.drawio'));
