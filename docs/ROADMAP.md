@@ -122,10 +122,10 @@ P00 foundation complete. P01 studio entry accepted by user on desktop v0.1.3; fu
 | ST-02 | Responsive panel, instant sample preview, controls | Implemented candidate |
 | ST-03 | Native transaction apply to selection/current page; undo | Implemented candidate; real editor QA pending |
 | ST-04 | Persist last chosen preset/settings | Implemented candidate |
-| ST-05 | Actual diagram before/after preview, full-document apply | Planned |
-| ST-06 | Custom presets, favorites, JSON import/export, extract style | Planned |
-| ST-07 | New-document default, new-node style lock, AI style context | Planned |
-| ST-08 | Auto layout separate from style | Planned |
+| ST-05 | Actual diagram before/after preview, full-document apply | Candidate; snapshot restore, native history resets |
+| ST-06 | Custom presets, favorites, JSON import/export, extract style | Candidate |
+| ST-07 | New-document default, new-node style lock, AI style context | Candidate; native insertion defaults |
+| ST-08 | Auto layout separate from style | Candidate; selected sibling grid |
 | ST-09 | Desktop/mobile/Cloudflare and save/undo regression | Pending CI and actual runtime |
 
 Dependency: ST-01–04 → initial ST-09 acceptance → ST-05–07 → ST-08. No new trust boundary or runtime dependencies. Style does not mutate geometry or directly save files.

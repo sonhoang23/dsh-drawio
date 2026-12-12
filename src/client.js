@@ -263,7 +263,7 @@ function AiPanel({current,apply,close,scope,service}){
     const [provider,id]=JSON.parse(model),context=['edit','analyze'].includes(operation)?current():'';
     if(!window.confirm('Gửi yêu cầu'+(context?' và XML sơ đồ hiện tại':'')+(sessionContext?' cùng ngữ cảnh DSH đã xem trước':'')+' tới model '+id+' qua nhà cung cấp '+provider+'? Không tự động ghi workspace.'))return;
     const c=new AbortController();request.current=c;before.current=current();setBusy(true);setError('');setResult(null);setVisual(false);
-    try{const r=await aiRequest({action:operation,provider,model:id,prompt,xml:context,sessionContext,consent:true},c.signal,service);if(!c.signal.aborted)setResult(r);}
+    try{const r=await aiRequest({action:operation,provider,model:id,prompt:operation==='analyze'?prompt:prompt+'\nNative Draw.io style preferences: '+JSON.stringify(storedStyle('dsh-drawio:active-style')),xml:context,sessionContext,consent:true},c.signal,service);if(!c.signal.aborted)setResult(r);}
     catch(e){if(!c.signal.aborted)setError(e.message);}
     finally{if(!c.signal.aborted)setBusy(false);}
   }
@@ -301,9 +301,24 @@ function styleSettings(id,p={}){
 function readStylePrefs(){
  try{const p=JSON.parse(localStorage.getItem('dsh-drawio:style')||'{}');return {id:STYLE_PRESETS.some(x=>x[0]===p.id)?p.id:'pastel',width:Number.isFinite(p.width)&&p.width>=.5&&p.width<=4?p.width:1.2,fontSize:Number.isInteger(p.fontSize)&&p.fontSize>=9&&p.fontSize<=24?p.fontSize:12,rounded:p.rounded===0?0:1,curved:p.curved===1?1:0};}catch{return {id:'pastel',width:1.2,fontSize:12,rounded:1,curved:0};}
 }
-function StylePanel({apply,close}){
+const STYLE_COLORS=['fill','decision','storage','start','stroke','font','decisionStroke','storageStroke','startStroke'];
+function checkedStyle(s){
+ if(!s||!STYLE_COLORS.every(k=>typeof s[k]==='string'&&/^#[0-9a-f]{6}$/i.test(s[k]))||!Number.isFinite(s.width)||s.width<.5||s.width>4||!Number.isInteger(s.fontSize)||s.fontSize<9||s.fontSize>24||!['rounded','curved','sketch'].every(k=>[0,1].includes(s[k]))||!(s.gradient==='none'||typeof s.gradient==='string'&&/^#[0-9a-f]{6}$/i.test(s.gradient)))throw Error('Preset không hợp lệ');
+ return Object.fromEntries([...STYLE_COLORS,'width','fontSize','rounded','curved','sketch','gradient'].map(k=>[k,s[k]]));
+}
+function storedStyle(key){try{return checkedStyle(JSON.parse(localStorage.getItem(key)||'null'));}catch{return styleSettings('pastel');}}
+function storeStyle(key,value){localStorage.setItem(key,JSON.stringify(checkedStyle(value)));}
+function readLibrary(){try{const a=JSON.parse(localStorage.getItem('dsh-drawio:style-library')||'[]');return Array.isArray(a)?a.slice(0,30).flatMap(x=>{try{return typeof x.name==='string'&&x.name.trim()?[{name:x.name.slice(0,60),style:checkedStyle(x.style),favorite:x.favorite===true}]:[];}catch{return [];}}):[];}catch{return [];}}
+function StylePanel({apply,close,command,result,restore,canRestore,service}){
  const [p,setP]=React.useState(readStylePrefs),[scope,setScope]=React.useState('page');
- const s=styleSettings(p.id,p);
+ const [custom,setCustom]=React.useState(null),[library,setLibrary]=React.useState(readLibrary),[name,setName]=React.useState(''),[json,setJson]=React.useState(''),[notice,setNotice]=React.useState(''),[favorites,setFavorites]=React.useState(false),[lock,setLock]=React.useState(false);
+ const s=custom?{...custom,width:p.width,fontSize:p.fontSize,rounded:p.rounded,curved:p.curved}:styleSettings(p.id,p);
+ function useStyle(v){v=checkedStyle(v);setCustom(v);change({...p,width:v.width,fontSize:v.fontSize,rounded:v.rounded,curved:v.curved});}
+ React.useEffect(()=>{if(result?.kind==='extract'){try{useStyle(result.style);}catch(e){setNotice(e.message);}}},[result]);
+ React.useEffect(()=>{try{storeStyle('dsh-drawio:active-style',s);}catch{}},[custom,p]);
+ function saveLibrary(a){setLibrary(a);try{localStorage.setItem('dsh-drawio:style-library',JSON.stringify(a));}catch{setNotice('Không lưu được thư viện qua reload');}}
+ function savePreset(){const n=name.trim().slice(0,60);if(!n||library.length>=30&&!library.some(x=>x.name===n)){setNotice('Nhập tên hoặc xóa preset cũ (tối đa 30)');return;}saveLibrary([...library.filter(x=>x.name!==n),{name:n,style:checkedStyle(s),favorite:library.find(x=>x.name===n)?.favorite||false}]);setNotice('Đã lưu '+n);}
+
  function change(next){setP(next);try{localStorage.setItem('dsh-drawio:style',JSON.stringify(next));}catch{}}
  return h('div',{style:{padding:8,display:'grid',gap:8,maxHeight:'48vh',overflow:'auto',flexShrink:0},'aria-label':'Style Studio'},
   h('div',{style:{display:'flex',alignItems:'center',gap:8}},h('strong',null,'Style Studio'),btn('Đóng',close)),
@@ -313,14 +328,26 @@ function StylePanel({apply,close}){
    h('polygon',{points:'170,28 206,62 170,96 134,62',fill:s.decision,stroke:s.decisionStroke,strokeWidth:s.width}),
    h('rect',{x:248,y:65,width:84,height:38,rx:s.rounded?5:0,fill:s.storage,stroke:s.storageStroke,strokeWidth:s.width}),
    ...[[50,44,'Dữ liệu'],[170,66,'AI'],[290,88,'Kết quả']].map(([x,y,label])=>h('text',{key:x,x,y,fill:s.font,fontSize:Math.min(16,s.fontSize),textAnchor:'middle'},label))),
-  h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,140px),1fr))',gap:6}},...STYLE_PRESETS.map(item=>btn(item[1],()=>change({...p,id:item[0],rounded:item[8]}),{border:item[0]===p.id?'2px solid #64748b':'1px solid #ccd3dd',background:item[2],color:item[7],textAlign:'left'}))),
+  h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,140px),1fr))',gap:6}},...STYLE_PRESETS.map(item=>btn(item[1],()=>{setCustom(null);change({...p,id:item[0],rounded:item[8]});},{border:item[0]===p.id?'2px solid #64748b':'1px solid #ccd3dd',background:item[2],color:item[7],textAlign:'left'}))),
   h('label',null,'Độ dày viền: '+p.width.toFixed(1)+' px ',h('input',{type:'range',min:.5,max:4,step:.1,value:p.width,onChange:e=>change({...p,width:Number(e.target.value)})})),
   h('label',null,'Cỡ chữ: '+p.fontSize+' px ',h('input',{type:'range',min:9,max:24,step:1,value:p.fontSize,onChange:e=>change({...p,fontSize:Number(e.target.value)})})),
   h('label',null,h('input',{type:'checkbox',checked:!!p.rounded,onChange:e=>change({...p,rounded:e.target.checked?1:0})}),' Bo góc'),
   h('label',null,h('input',{type:'checkbox',checked:!!p.curved,onChange:e=>change({...p,curved:e.target.checked?1:0})}),' Đường nối cong'),
-  h('label',null,'Phạm vi ',h('select',{value:scope,onChange:e=>setScope(e.target.value)},h('option',{value:'page'},'Trang hiện tại'),h('option',{value:'selected'},'Các node / dây được chọn'))),
-  h('small',null,'Xem trước trên sơ đồ mẫu (không phải render thực tế). Bỏ qua hình đặc biệt, ô khóa và ô ẩn.'),
-  btn('Áp dụng style',()=>apply(s,scope),{fontWeight:700}));
+  h('label',null,'Phạm vi ',h('select',{value:scope,onChange:e=>setScope(e.target.value)},h('option',{value:'page'},'Trang hiện tại'),h('option',{value:'selected'},'Các node / dây được chọn'),h('option',{value:'document'},'Toàn bộ tài liệu'))),
+  h('details',null,h('summary',null,'Bảng màu và preset cá nhân'),
+   h('div',{style:{display:'flex',flexWrap:'wrap',gap:8}},...STYLE_COLORS.map(k=>h('label',{key:k,style:{display:'grid',fontSize:12}},k,h('input',{type:'color',value:s[k],onChange:e=>setCustom({...s,[k]:e.target.value})})))),
+   h('input',{value:name,onChange:e=>setName(e.target.value),placeholder:'Tên preset',maxLength:60}),btn('Lưu preset',savePreset),
+   h('label',null,h('input',{type:'checkbox',checked:favorites,onChange:e=>setFavorites(e.target.checked)}),' Chỉ yêu thích'),
+   ...library.filter(x=>!favorites||x.favorite).map(x=>h('div',{key:x.name,style:{display:'flex',flexWrap:'wrap',gap:5}},btn(x.name,()=>{useStyle(x.style);setName(x.name);}),btn(x.favorite?'Bỏ yêu thích':'Yêu thích',()=>saveLibrary(library.map(y=>y.name===x.name?{...y,favorite:!y.favorite}:y))),btn('Xóa '+x.name,()=>saveLibrary(library.filter(y=>y.name!==x.name))))),
+   h('textarea',{rows:3,value:json,onChange:e=>setJson(e.target.value),maxLength:16384,placeholder:'JSON preset',style:{width:'100%',boxSizing:'border-box'}}),
+   btn('Nhập JSON',()=>{try{if(json.length>16384)throw Error('JSON quá lớn');const d=JSON.parse(json);if(d.version!==1)throw Error('Phiên bản không hỗ trợ');useStyle(d.style);setName(typeof d.name==='string'?d.name.slice(0,60):'Preset nhập');setNotice('Đã nhập; nhấn Lưu preset nếu muốn giữ.');}catch(e){setNotice(e.message);}}),
+   btn('Xuất JSON',()=>{const d=JSON.stringify({version:1,name:name||'Style',style:checkedStyle(s)},null,2);setJson(d);downloadBlob(new Blob([d],{type:'application/json'}),'drawio-style.json');}),
+   btn('Trích xuất style vùng chọn',()=>command('extract',s,'selected')),btn('Đặt mặc định sơ đồ mới',()=>{try{storeStyle('dsh-drawio:new-style',s);setNotice('Đã đặt mặc định');}catch(e){setNotice(e.message);}})),
+  h('label',null,h('input',{type:'checkbox',checked:lock,onChange:e=>{setLock(e.target.checked);command('default',e.target.checked?s:null,'page');}}),' Giữ style mặc định cho node mới trong editor'),
+  h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},btn('Xem trước sơ đồ thực tế',()=>command('preview',s,scope)),btn('Áp dụng style',()=>apply(s,scope),{fontWeight:700}),canRestore?btn('Khôi phục trước đổi toàn tài liệu',restore):null,btn('Căn lưới vùng chọn',()=>{if(window.confirm('Căn lại vị trí các node cùng nhóm được chọn? Có thể Undo.'))command('layout',s,'selected');})),
+  notice?h('div',{role:'status'},notice):null,
+  result?.kind==='preview'?h('div',null,h('small',null,'Snapshot tại thời điểm yêu cầu; không đổi bản đang sửa.'),h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:8}},...[[result.before,'Trước'],[result.after,'Sau']].map(([value,title])=>h('div',{key:title},h('strong',null,title),h('div',{style:{height:260,border:'1px solid #aeb8c5'}},h(Page,{key:result.id+title,initialXml:value,initialName:title,previewOnly:true,service})))))):null,
+  h('small',null,'Style giữ hình học; căn lưới là thao tác bố cục riêng.'));
 }
 
 function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, workspace=null, onToolbarState, onToolbarControls, service, scope}={}) {
@@ -334,7 +361,8 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
   const readOnlyRef=React.useRef(previewOnly),draftPersistRef=React.useRef(false),prefsRef=React.useRef(prefs),rootEl=React.useRef(null);
   const key=workspace?draftKey(workspace.scope,workspace.workspaceToken+':'+workspace.path):null;
   const recoveryRef=React.useRef(null),templateRequest=React.useRef(null);
-  const [thumbnail,setThumbnail]=React.useState(null),[styleOpen,setStyleOpen]=React.useState(false);
+  const [thumbnail,setThumbnail]=React.useState(null),[styleOpen,setStyleOpen]=React.useState(false),[styleResult,setStyleResult]=React.useState(null),[styleBackup,setStyleBackup]=React.useState(null);
+   const styleBackupRef=React.useRef(null),newStyleRef=React.useRef(!initialXml&&!previewOnly?storedStyle('dsh-drawio:new-style'):null);
   const thumbnailUrl=React.useRef(null);
   React.useEffect(()=>()=>{if(thumbnailUrl.current)URL.revokeObjectURL(thumbnailUrl.current);},[]);
   function keepDraft(next){if(!key)return;if(!setDraft(key,{xml:next,version:base.current},draftPersistRef.current?sessionStore():null))setStatus('Không đủ bộ nhớ để lưu nháp qua reload; bản nháp trong bộ nhớ vẫn được giữ');}
@@ -369,13 +397,20 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
     const view=viewState(key);
     if(!send({action:'load',xml:xml.current,title:name.current,autosave:1,...(view?{scale:view.scale,...(view.scroll?{scroll:view.scroll}:{})}:{fit:1}),zoomEvents:true,readOnly:readOnlyRef.current}))loading.current=false;
   }
-  function applyStyle(style,scope){
+  function applyStyle(style,scope){if(scope==='document'&&!window.confirm('Áp dụng mọi trang? Lịch sử Undo gốc sẽ được đặt lại. Có thể khôi phục snapshot trước khi sửa tiếp.'))return;styleCommand(scope==='document'?'document':'apply',style,scope);}
+  function styleCommand(kind,style,scope){
     if(!ready.current||loading.current||pending.current||saving.current||readOnlyRef.current){setError('Editor chưa sẵn sàng để áp dụng style');return;}
     const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
-    pending.current={id,epoch:docEpoch.current,mode:'style'};
-    if(!send({action:'dshApplyStyle',style,scope,dshRequestId:id})){clearPending();return;}
+    pending.current={id,epoch:docEpoch.current,mode:'style',kind,prior:xml.current};
+    if(!send({action:'dshApplyStyle',kind,style,scope,dshRequestId:id})){clearPending();return;}
     setStatus('Đang áp dụng style…');
     exportTimer.current=setTimeout(()=>{if(pending.current?.id===id){clearPending();setError('Không nhận được phản hồi style. Kiểm tra sơ đồ trước khi thử lại.');}},20000);
+  }
+  function restoreStyleDocument(){
+    const backup=styleBackupRef.current;
+    if(!backup||xml.current!==backup.after||loading.current||pending.current||saving.current){setError('Không thể khôi phục: sơ đồ đã thay đổi sau lần áp dụng.');return;}
+    if(!window.confirm('Khôi phục snapshot trước khi đổi toàn tài liệu?'))return;
+    styleBackupRef.current=null;setStyleBackup(null);docEpoch.current++;updateXml(backup.before,true);loadEditor();
   }
   function nativeAction(actionName){
     if(!ready.current||loading.current||pending.current||saving.current||readOnlyRef.current&&!['zoomIn','zoomOut'].includes(actionName))return;
@@ -391,7 +426,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
   }
   function newFile(){
     if(readOnlyRef.current||pending.current||loading.current||!canDiscard())return;
-    fileEpoch.current++;replaceDoc(blank(),'diagram.drawio');setStatus('Sơ đồ mới');
+    fileEpoch.current++;newStyleRef.current=storedStyle('dsh-drawio:new-style');replaceDoc(blank(),'diagram.drawio');setStatus('Sơ đồ mới');
   }
   async function openFile(event){
     const file=event.target.files&&event.target.files[0];
@@ -566,7 +601,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
         loading.current=false;
         if(!data.error)rememberView(key,data);
         if(data.error){setError('Editor không tải được XML.');return;}
-        setStatus('Editor nội bộ sẵn sàng');return;
+        setStatus('Editor nội bộ sẵn sàng');if(!readOnlyRef.current&&newStyleRef.current){const style=newStyleRef.current;newStyleRef.current=null;styleCommand('default',style,'page');}return;
       }
       if(loading.current)return;
       if(data.event==='dsh-style'){
@@ -575,7 +610,11 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
         clearPending();
         if(data.error||!Number.isSafeInteger(data.count)||data.count<0){setError('Không thể áp dụng style. Kiểm tra quyền chỉnh sửa và vùng chọn.');return;}
         // The pinned editor's existing model CHANGE listener publishes autosave XML.
-        if(data.count){modified.current=true;setDirty(true);setStatus('Đã áp dụng style cho '+data.count+' ô · Có thể hoàn tác bằng Undo');}
+        if(request.kind==='preview'){if(validXml(data.before)&&validXml(data.after)){setStyleResult({kind:'preview',id:data.id,before:data.before,after:data.after});setStatus('Đã tạo bản xem trước');}else setError('Snapshot không hợp lệ');return;}
+        if(request.kind==='extract'){try{setStyleResult({kind:'extract',style:checkedStyle(data.style)});setStatus('Đã trích xuất style');}catch(e){setError(e.message);}return;}
+        if(request.kind==='default'){setStatus('Editor nội bộ sẵn sàng · Đã cập nhật style node mới');return;}
+        if(request.kind==='document'){if(request.prior!==xml.current||!validXml(data.before)||!validXml(data.after)){setError('Sơ đồ đã thay đổi hoặc snapshot không hợp lệ; hãy thử lại');return;}if(!data.count){setStatus('Không có ô phù hợp');return;}const backup={before:data.before,after:data.after};styleBackupRef.current=backup;setStyleBackup(backup);docEpoch.current++;updateXml(data.after,true);loadEditor();return;}
+        if(data.count){modified.current=true;setDirty(true);setStatus(request.kind==='layout'?'Đã căn lưới · Có thể Undo':'Đã áp dụng style cho '+data.count+' ô · Có thể hoàn tác bằng Undo');}
         else setStatus('Không có ô phù hợp để áp dụng style');
         return;
       }
@@ -736,7 +775,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
       !readOnly?h('textarea',{value:paste,onChange:e=>setPaste(e.target.value),rows:3,placeholder:'Dán XML Draw.io từ clipboard',style:{width:'100%',boxSizing:'border-box'}}):null,
       !readOnly?btn('Nhập XML',importClipboard):null,
       (workspace?.scope||scope)&&service?h('div',null,h('strong',null,'Sơ đồ gần đây'),[...recentDiagrams.values()].filter(r=>r.scope.sessionId===(workspace?.scope||scope).sessionId).reverse().map(r=>h('div',{key:r.path},btn(r.path,()=>service.openFile?.(r.scope,r.path))))):null):null,
-    styleOpen&&!readOnly?h(StylePanel,{apply:applyStyle,close:()=>setStyleOpen(false)}):null,
+    styleOpen&&!readOnly?h(StylePanel,{apply:applyStyle,command:styleCommand,result:styleResult,restore:restoreStyleDocument,canRestore:!!styleBackup,service,close:()=>setStyleOpen(false)}):null,
     aiOpen&&!readOnly?h(AiPanel,{service,scope:workspace?.scope||scope,current:()=>xml.current,apply:next=>{if(loading.current||pending.current||saving.current){setError('Editor đang xử lý');return;}docEpoch.current++;updateXml(next,true);loadEditor();setStatus('Đã áp dụng đề xuất vào bản nháp');},close:()=>setAiOpen(false)}):null,
     exportMenu?h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,padding:6}},btn('PNG',()=>exportImage('png')),btn('SVG',()=>exportImage('svg')),btn('Copy PNG',()=>exportImage('png',true)),btn('PDF A4',()=>exportImage('png',false,'pdf')),btn('PDF tất cả trang',()=>exportAllPdf(false)),workspace&&!readOnly?btn('PDF vào workspace',()=>exportAllPdf(true)):null,workspace&&!readOnly?btn('PNG vào workspace',()=>exportWorkspaceImage('png')):null,workspace&&!readOnly?btn('SVG vào workspace',()=>exportWorkspaceImage('svg')):null,btn('XML',saveDownload)):null,
     settings?h('div',{style:{display:'flex',flexWrap:'wrap',gap:8,padding:8,alignItems:'center',fontSize:13}},
@@ -846,4 +885,4 @@ exports.name = 'dsh-drawio';
 exports.inject = ['slots'];
 exports.apply = apply;
 exports.PANEL_ID = PANEL_ID;
-exports.__test = { STYLE_PRESETS, styleSettings, readStylePrefs, ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, pdfFromPages, imageSiblingPath, validView, hostUrl, readRawDiagram, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };
+exports.__test = { checkedStyle, readLibrary, storedStyle, STYLE_PRESETS, styleSettings, readStylePrefs, ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, pdfFromPages, imageSiblingPath, validView, hostUrl, readRawDiagram, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };

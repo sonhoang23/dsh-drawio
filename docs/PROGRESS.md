@@ -143,3 +143,6 @@ User confirms desktop works after alpha.11 (CI 48929363574 passed); iPhone Safar
 
 ### P09 — Style Studio first candidate (alpha.13)
 Eight presets, semantic colors for basic shapes, responsive panel, sample preview, stroke/font/rounding/curve controls and browser preferences. Native graph model transaction for current page/selection, passive allowlisted values, locked/hidden/special shape exclusions. Uses existing autosave event and normal guarded workspace save. Tests added; connector source/bundle assembly only, Node CI and actual editor/browser acceptance pending. Actual diagram preview, full-document apply, custom presets, extraction, AI/default style lock and auto layout remain planned.
+
+### P09 extended candidate (alpha.14)
+Detached uncompressed multi-page snapshot transform, isolated before/after preview and explicit full-document application with guarded snapshot restore (native history resets). Custom palette, local named presets/favorites, JSON import/export, selection extraction, new-document native defaults, AI style context and separate selected sibling grid layout. Alpha.13 unit job passed; archive job failed installing WebKit (48944068242). Alpha.14 tests added; browser and DSH/device/Cloudflare acceptance remain pending. Grid is not hierarchical routing. No new runtime dependency or route.

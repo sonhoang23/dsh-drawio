@@ -78,3 +78,6 @@ Local runtime explicitly disables upstream PWA, marks entrypoint scripts to opt 
 
 ### Style Studio (alpha.13 candidate)
 Open **Style** to choose a preset, preview a sample, adjust stroke/font/rounding and curve, and apply to selected nodes/edges or the current page. Native graph-model transaction retains geometry and supports the editor's undo mechanism; locked/hidden/special shapes are skipped. Last settings are remembered locally. Soft Pastel is the initial panel preset, not an automatic style for new diagrams. Full-document application, actual diagram preview and advanced preset features are planned. Real runtime QA pending.
+
+### Style Studio extended (alpha.14 candidate)
+Advanced preset tools support personal palettes, named favorites, JSON portability, selection extraction and new-document default. Preview actual snapshots; apply all pages with confirmation (native undo history resets; guarded snapshot restore before further edits). Native page/selection undo remains. AI receives the chosen style through normal consent. Selected sibling grid is a separate layout command. Actual runtime QA pending.

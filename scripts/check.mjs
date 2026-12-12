@@ -170,3 +170,5 @@ test('Draw.io embedded image lines are not a Drawio size violation',()=>{
 });
 
 test('Style Studio exposes eight presets and safe defaults',()=>{assert.equal(api.STYLE_PRESETS.length,8);assert.equal(api.styleSettings('pastel',{width:.7}).width,.7);assert.equal(api.styleSettings('pastel').decision,'#FFF2CC');assert.equal(api.readStylePrefs().id,'pastel');});
+
+test('custom presets accept only bounded passive properties',()=>{const s=api.styleSettings('pastel');assert.equal(api.checkedStyle({...s,extra:'bad'}).extra,undefined);assert.throws(()=>api.checkedStyle({...s,fill:'url(test)'}));assert.throws(()=>api.checkedStyle({...s,width:99}));assert.equal(api.storedStyle('missing').fill,'#DAE8FC');});
