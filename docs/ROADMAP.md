@@ -146,3 +146,9 @@ Dependency: ST-01–04 → initial ST-09 acceptance → ST-05–07 → ST-08. No
 | STX-10 | Changed/skipped counts | Candidate UI and engine |
 | STX-11 | Cancel obsolete previews | Candidate generation ID and debounce |
 | STX-12 | Multi-page regression with default shape and semantic palette | Unit and browser fixture candidate; CI pending |
+
+## P10.1 — Compact toolbar and preview compatibility
+- STX-13: style protocol version guard and actionable stale-runtime warning; block mismatched apply.
+- STX-14: one-line compact main/compare toolbars, segmented comparison and expandable preview.
+- STX-15: auto-preview in canvas on preset selection, remove redundant inspector image, label selected preset and require counts.
+- STX-16: browser regression with wrapped article nodes, explicit palette and wide comparison. Candidate; latest CI and real DSH QA pending.

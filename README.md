@@ -86,3 +86,5 @@ Advanced preset tools support personal palettes, named favorites, JSON portabili
 Style opens a right inspector or a compact mobile bottom panel. Choose presets from visual cards, customize properties and manage personal presets in separate tabs. Semantic (default), Uniform, Keep Colors and Colors Only modes are available. Automatic preview computes a detached snapshot; use **Xem trước** for the native PNG comparison (no visible editor chrome), zoom/pan together, then apply explicitly. Layout is under Tools. Real browser QA pending.
 
 Alpha.17 adds automatic actual raster preview in the inspector with debounce and invalidation of obsolete replies; comparison has its own synchronized zoom/scroll (not the exact live editor viewport). No external renderer or automatic workspace writes.
+
+Alpha.19: Style requires matching Host/client protocol. After updating, fully stop and restart DSH and reload browser tabs; mismatched runtime is reported explicitly. Preset selection with instant preview opens the canvas comparison. Use **Rộng hơn** to hide the inspector temporarily; toolbars scroll horizontally when narrow.
