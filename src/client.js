@@ -145,9 +145,31 @@ function acceptLocalHandshake(event,win,nonce){
   if(!win||event.source!==win||event.origin!==ORIGIN||!event.data||event.data.kind!=='dsh-drawio:local-bridge-v1'||event.data.nonce!==nonce||event.ports?.length!==1||typeof event.ports[0].postMessage!=='function')return null;
   return event.ports[0];
 }
-async function workspaceRequest(scope,path,action,xml,version,signal,workspaceToken){
+function hostUrl(service,path){
+  if(typeof service?.hostRouteUrl!=='function')return path;
+  const url=new URL(service.hostRouteUrl(path.replace(/^\/+/,'')),window.location.href);
+  if(url.origin!==window.location.origin)throw Error('DSH Host URL không cùng origin');
+  return url.href;
+}
+async function readRawDiagram(service,props,signal){
+  if(!props.scope?.sessionId||!workspaceFileKind(props.path))throw Error('Không xác định được tệp Draw.io');
+  if(typeof props.size==='number'&&props.size>LIMIT||typeof props.largeFile?.size==='number'&&props.largeFile.size>LIMIT)throw Error('Tệp vượt giới hạn Draw.io 8 MiB');
+  const params=new URLSearchParams({sessionId:props.scope.sessionId,path:props.path});
+  if(props.scope.cwd)params.set('cwd',props.scope.cwd);
+  const response=await fetch(hostUrl(service,'/sidebar/file?'+params.toString()),{method:'GET',credentials:'same-origin',cache:'no-store',signal,redirect:'error'});
+  if(!response.ok)throw Error('Không đọc được tệp qua Better Sidebar (HTTP '+response.status+')');
+  const length=Number(response.headers.get('content-length'));
+  if(length>LIMIT){await response.body?.cancel();throw Error('Tệp vượt giới hạn Draw.io 8 MiB');}
+  if(!response.body)throw Error('Host không trả nội dung tệp');
+  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let size=0,xml='';
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>LIMIT)throw Error('Tệp vượt giới hạn Draw.io 8 MiB');xml+=decoder.decode(value,{stream:true});}xml+=decoder.decode();}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
+  if(!validXml(xml))throw Error('Tệp đọc được không phải XML Draw.io hợp lệ');
+  return {xml,name:safeName(props.title||props.path)};
+}
+async function workspaceRequest(scope,path,action,xml,version,signal,workspaceToken,service){
   if(!scope?.sessionId||!path)throw Error('Chưa có workspace session.');
-  const res=await fetch('/dsh-drawio/workspace',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({sessionId:scope.sessionId,path,action,xml,version,workspaceToken})});
+  const res=await fetch(hostUrl(service,'/dsh-drawio/workspace'),{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({sessionId:scope.sessionId,path,action,xml,version,workspaceToken})});
   const data=await res.json().catch(()=>null);
   if(!res.ok||!data||typeof data.version!=='string')throw Object.assign(Error(data?.error||('Workspace HTTP '+res.status)),{status:res.status});
   return data;
@@ -219,20 +241,20 @@ function useHostTheme(){
   return theme;
 }
 function savePrefs(p){try{window.localStorage.setItem('dsh-drawio:prefs',JSON.stringify(p));}catch{}}
-async function aiRequest(input,signal){
-  const r=await fetch('/dsh-drawio/ai',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal});
+async function aiRequest(input,signal,service){
+  const r=await fetch(hostUrl(service,'/dsh-drawio/ai'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal});
   const data=await r.json().catch(()=>null);if(!r.ok||!data)throw Error(data?.error||('AI HTTP '+r.status));return data;
 }
-function AiPanel({current,apply,close,scope}){
+function AiPanel({current,apply,close,scope,service}){
   const [models,setModels]=React.useState([]),[model,setModel]=React.useState(''),[operation,setOperation]=React.useState('generate'),[prompt,setPrompt]=React.useState('');
   const [visual,setVisual]=React.useState(false),[result,setResult]=React.useState(null),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false);
   const request=React.useRef(null),before=React.useRef(''),contextRequest=React.useRef(null);
   const [sessionContext,setSessionContext]=React.useState(''),[contextBusy,setContextBusy]=React.useState(false),[contextOpen,setContextOpen]=React.useState(false);
-  React.useEffect(()=>{const c=new AbortController();aiRequest({action:'catalog'},c.signal).then(r=>{setModels(r.models||[]);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>{c.abort();request.current?.abort();contextRequest.current?.abort();};},[]);
+  React.useEffect(()=>{const c=new AbortController();aiRequest({action:'catalog'},c.signal,service).then(r=>{setModels(r.models||[]);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>{c.abort();request.current?.abort();contextRequest.current?.abort();};},[]);
   async function loadContext(){
     if(!scope?.sessionId||contextBusy||busy)return;
     const c=new AbortController();contextRequest.current=c;setContextBusy(true);setError('');
-    try{const r=await aiRequest({action:'context',sessionId:scope.sessionId},c.signal);if(!c.signal.aborted){setSessionContext(typeof r.context==='string'?r.context:'');setContextOpen(true);}}
+    try{const r=await aiRequest({action:'context',sessionId:scope.sessionId},c.signal,service);if(!c.signal.aborted){setSessionContext(typeof r.context==='string'?r.context:'');setContextOpen(true);}}
     catch(e){if(!c.signal.aborted)setError(e.message);}
     finally{if(!c.signal.aborted)setContextBusy(false);}
   }
@@ -241,7 +263,7 @@ function AiPanel({current,apply,close,scope}){
     const [provider,id]=JSON.parse(model),context=['edit','analyze'].includes(operation)?current():'';
     if(!window.confirm('Gửi yêu cầu'+(context?' và XML sơ đồ hiện tại':'')+(sessionContext?' cùng ngữ cảnh DSH đã xem trước':'')+' tới model '+id+' qua nhà cung cấp '+provider+'? Không tự động ghi workspace.'))return;
     const c=new AbortController();request.current=c;before.current=current();setBusy(true);setError('');setResult(null);setVisual(false);
-    try{const r=await aiRequest({action:operation,provider,model:id,prompt,xml:context,sessionContext,consent:true},c.signal);if(!c.signal.aborted)setResult(r);}
+    try{const r=await aiRequest({action:operation,provider,model:id,prompt,xml:context,sessionContext,consent:true},c.signal,service);if(!c.signal.aborted)setResult(r);}
     catch(e){if(!c.signal.aborted)setError(e.message);}
     finally{if(!c.signal.aborted)setBusy(false);}
   }
@@ -342,7 +364,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
     saving.current=true;setSaveState('saving');setStatus('Đang lưu workspace…');
     const epoch=docEpoch.current;
     try{
-      const result=await workspaceRequest(workspace.scope,path,mode,next,mode==='save'?base.current:undefined,undefined,workspace.workspaceToken);
+      const result=await workspaceRequest(workspace.scope,path,mode,next,mode==='save'?base.current:undefined,undefined,workspace.workspaceToken,service);
       if(!active.current||epoch!==docEpoch.current)return;
       if(mode==='save'){
         base.current=result.version;savedXml.current=next;
@@ -382,7 +404,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
     if(!workspace||readOnlyRef.current||loading.current||pending.current||saving.current)return;
     const path=window.prompt('Đường dẫn tệp mẫu .drawio trong workspace');if(path===null)return;
     const epoch=docEpoch.current,prior=xml.current;
-    try{const data=await workspaceRequest(workspace.scope,path,'read');if(!active.current||epoch!==docEpoch.current||xml.current!==prior)return;
+    try{const data=await workspaceRequest(workspace.scope,path,'read',undefined,undefined,undefined,undefined,service);if(!active.current||epoch!==docEpoch.current||xml.current!==prior)return;
       if(data.workspaceToken!==workspace.workspaceToken||!validXml(data.xml))throw Error('Mẫu không hợp lệ hoặc workspace đã thay đổi');
       if(!window.confirm('Nạp mẫu vào bản nháp? Tệp mẫu không bị thay đổi.'))return;
       docEpoch.current++;updateXml(data.xml,true);loadEditor();setDocuments(false);setStatus('Đã nạp mẫu vào bản nháp');
@@ -426,7 +448,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
           if(bytes>LIMIT)throw Error('PDF workspace vượt giới hạn 8 MiB');
           const payload=JSON.stringify(job.pages.map(({jpeg,width,height})=>{let str='';for(let i=0;i<jpeg.length;i+=8192)str+=String.fromCharCode(...jpeg.subarray(i,i+8192));return {jpeg:btoa(str),width,height};}));
           saving.current=true;
-          workspaceRequest(workspace.scope,job.path,'exportPdf',payload,undefined,undefined,workspace.workspaceToken).then(result=>{if(active.current)setStatus('Đã xuất PDF vào workspace: '+result.path);}).catch(e=>{if(active.current)setError(e.message);}).finally(()=>{saving.current=false;});
+          workspaceRequest(workspace.scope,job.path,'exportPdf',payload,undefined,undefined,workspace.workspaceToken,service).then(result=>{if(active.current)setStatus('Đã xuất PDF vào workspace: '+result.path);}).catch(e=>{if(active.current)setError(e.message);}).finally(()=>{saving.current=false;});
         }else{downloadBlob(new Blob([pdfFromPages(job.pages)],{type:'application/pdf'}),safeName(job.name).replace(/\.drawio$/i,'-all.pdf'));setStatus('Đã yêu cầu tải PDF '+job.pages.length+' trang');}
       }catch(e){setError(e.message);}return;
     }
@@ -527,7 +549,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
           }else if(request.mode==='workspaceImage'){
             if(!workspace||saving.current||readOnlyRef.current)return;
             saving.current=true;
-            workspaceRequest(workspace.scope,request.path,data.format==='svg'?'exportSvg':'exportPng',data.format==='svg'?data.data:data.data,undefined,undefined,workspace.workspaceToken)
+            workspaceRequest(workspace.scope,request.path,data.format==='svg'?'exportSvg':'exportPng',data.format==='svg'?data.data:data.data,undefined,undefined,workspace.workspaceToken,service)
               .then(result=>{if(active.current)setStatus('Đã xuất '+data.format.toUpperCase()+' vào workspace: '+result.path);})
               .catch(e=>{if(active.current)setError(e.message);})
               .finally(()=>{saving.current=false;});
@@ -570,13 +592,13 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
     },45000);
     (async()=>{
       try{
-        const response=await fetch(URL_EDITOR+'?origin='+encodeURIComponent(window.location.origin),{
+        const response=await fetch(hostUrl(service,URL_EDITOR+'?origin='+encodeURIComponent(window.location.origin)),{
           credentials:'same-origin',cache:'no-store',signal:abort.signal
         });
         if(!response.ok)throw Error(response.status===503?'Chưa có bản Draw.io nội bộ. Trong thư mục plugin, chạy npm run editor:fetch rồi thử lại.':'DSH chưa cấp được phiên editor ('+response.status+').');
         const data=await response.json();
         const nonce=Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
-        const p=prefsRef.current,theme=p.theme==='auto'?hostTheme():p.theme;editorThemeRef.current=theme;const src=localUrl(data.prefix,nonce)+'&lang='+p.lang+'&dark='+(theme==='dark'?'1':'0')+(p.compact?'&format=0':'')+(viewState(key)?'&page='+viewState(key).page:'');
+        const p=prefsRef.current,theme=p.theme==='auto'?hostTheme():p.theme;editorThemeRef.current=theme;const src=hostUrl(service,localUrl(data.prefix,nonce))+'&lang='+p.lang+'&dark='+(theme==='dark'?'1':'0')+(p.compact?'&format=0':'')+(viewState(key)?'&page='+viewState(key).page:'');
         if(!alive||life.current.invalid)return;
         const current={nonce,src};sessionRef.current=current;setSession(current);
       }catch(e){
@@ -647,7 +669,7 @@ function Page({initialXml, initialName, previewOnly=false, workspaceCopy=false, 
       !readOnly?h('textarea',{value:paste,onChange:e=>setPaste(e.target.value),rows:3,placeholder:'Dán XML Draw.io từ clipboard',style:{width:'100%',boxSizing:'border-box'}}):null,
       !readOnly?btn('Nhập XML',importClipboard):null,
       (workspace?.scope||scope)&&service?h('div',null,h('strong',null,'Sơ đồ gần đây'),[...recentDiagrams.values()].filter(r=>r.scope.sessionId===(workspace?.scope||scope).sessionId).reverse().map(r=>h('div',{key:r.path},btn(r.path,()=>service.openFile?.(r.scope,r.path))))):null):null,
-    aiOpen&&!readOnly?h(AiPanel,{scope:workspace?.scope||scope,current:()=>xml.current,apply:next=>{if(loading.current||pending.current||saving.current){setError('Editor đang xử lý');return;}docEpoch.current++;updateXml(next,true);loadEditor();setStatus('Đã áp dụng đề xuất vào bản nháp');},close:()=>setAiOpen(false)}):null,
+    aiOpen&&!readOnly?h(AiPanel,{service,scope:workspace?.scope||scope,current:()=>xml.current,apply:next=>{if(loading.current||pending.current||saving.current){setError('Editor đang xử lý');return;}docEpoch.current++;updateXml(next,true);loadEditor();setStatus('Đã áp dụng đề xuất vào bản nháp');},close:()=>setAiOpen(false)}):null,
     exportMenu?h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,padding:6}},btn('PNG',()=>exportImage('png')),btn('SVG',()=>exportImage('svg')),btn('Copy PNG',()=>exportImage('png',true)),btn('PDF A4',()=>exportImage('png',false,'pdf')),btn('PDF tất cả trang',()=>exportAllPdf(false)),workspace&&!readOnly?btn('PDF vào workspace',()=>exportAllPdf(true)):null,workspace&&!readOnly?btn('PNG vào workspace',()=>exportWorkspaceImage('png')):null,workspace&&!readOnly?btn('SVG vào workspace',()=>exportWorkspaceImage('svg')):null,btn('XML',saveDownload)):null,
     settings?h('div',{style:{display:'flex',flexWrap:'wrap',gap:8,padding:8,alignItems:'center',fontSize:13}},
       h('label',null,'Chiều cao bảng công cụ ',h('input',{type:'range',min:20,max:65,step:5,value:toolHeight,onChange:e=>{const n=Number(e.target.value);setToolHeight(n);try{localStorage.setItem('dsh-drawio:tool-height',String(n));}catch{}}}),' '+toolHeight+'%'),
@@ -667,26 +689,43 @@ function workspaceFileKind(path) {
 }
 function workspaceInput(props) {
   if(!workspaceFileKind(props.path))return {error:'Định dạng tệp không được hỗ trợ.'};
-  if(props.largeFile || (typeof props.size==='number'&&props.size>LIMIT))return {error:'Tệp vượt giới hạn đọc của workspace hoặc editor.'};
+  if((typeof props.size==='number'&&props.size>LIMIT)||(typeof props.largeFile?.size==='number'&&props.largeFile.size>LIMIT))return {error:'Tệp vượt giới hạn Draw.io 8 MiB.'};
+  if(props.largeFile)return {error:'Better Sidebar chưa cấp toàn bộ XML (giới hạn dòng hoặc kích thước văn bản).'};
   if(!validXml(props.content))return {error:'Không nhận được XML Draw.io hợp lệ từ workspace. Tệp gốc không bị thay đổi.'};
   return {xml:props.content,name:safeName(props.title||props.path)};
 }
 function WorkspaceDocument({props,service}){
-  const [doc,setDoc]=React.useState(null),[failure,setFailure]=React.useState('');
+  const [doc,setDoc]=React.useState(null),[failure,setFailure]=React.useState(''),[copy,setCopy]=React.useState(null),[copyError,setCopyError]=React.useState(''),[attempt,setAttempt]=React.useState(0);
   React.useEffect(()=>{
     const controller=new AbortController();
-    workspaceRequest(props.scope,props.path,'read',undefined,undefined,controller.signal).then(data=>{
-      if(!controller.signal.aborted){if(!validXml(data.xml))throw Error('XML workspace không hợp lệ');setDoc(data);}
-    }).catch(e=>{if(!controller.signal.aborted)setFailure(String(e.message||e));});
+    setFailure('');setCopyError('');setCopy(null);
+    (async()=>{
+      try{
+        const data=await workspaceRequest(props.scope,props.path,'read',undefined,undefined,controller.signal,undefined,service);
+        if(controller.signal.aborted)return;
+        if(!validXml(data.xml)||typeof data.workspaceToken!=='string'||!data.workspaceToken)throw Error('XML hoặc phiên bản workspace không hợp lệ');
+        setDoc(data);
+      }catch(e){
+        if(controller.signal.aborted)return;
+        const hint=[404,405].includes(e.status)?' · Kiểm tra DSH Host đã nạp plugin và route workspace sau restart.':'';
+        setFailure(String(e.message||e)+hint);
+        if([401,403].includes(e.status)){setCopyError('Host từ chối quyền truy cập.');return;}
+        const input=workspaceInput(props);
+        if(!input.error){setCopy(input);return;}
+        try{
+          const raw=await readRawDiagram(service,props,controller.signal);
+          if(!controller.signal.aborted)setCopy(raw);
+        }catch(err){if(!controller.signal.aborted)setCopyError(String(err.message||err));}
+      }
+    })();
     return()=>controller.abort();
-  },[]);
+  },[attempt]);
   if(doc)return h(Page,{initialXml:doc.xml,initialName:safeName(props.title||props.path),workspaceCopy:true,
     workspace:{scope:props.scope,path:doc.path,version:doc.version,workspaceToken:doc.workspaceToken,open:path=>service.openFile?.(props.scope,path)},
     onToolbarState:props.onToolbarState,onToolbarControls:props.onToolbarControls,service,scope:props.scope});
   if(failure){
-    const input=workspaceInput(props);
-    return h('div',{style:{display:'flex',flexDirection:'column',height:'100%',minHeight:0}},h('div',{role:'alert',style:{padding:8}},failure+' · Chỉ chỉnh sửa bản sao.'),
-      input.error?h('div',{role:'alert'},input.error):h(Page,{initialXml:input.xml,initialName:input.name,workspaceCopy:true}));
+    return h('div',{style:{display:'flex',flexDirection:'column',height:'100%',minHeight:0}},h('div',{role:'alert',style:{padding:8}},failure+' · Chỉ chỉnh sửa bản sao; không lưu đè workspace.'),
+      copy?h(Page,{initialXml:copy.xml,initialName:copy.name,workspaceCopy:true,service,scope:props.scope}):copyError?h('div',{role:'alert'},copyError,btn('Thử đọc lại',()=>setAttempt(v=>v+1))):h('div',{role:'status'},'Đang đọc XML đầy đủ qua Better Sidebar…'));
   }
   return h('div',{role:'status',style:{padding:12}},'Đang đọc tệp workspace…');
 }
@@ -706,7 +745,7 @@ function registerWorkbench(service) {
         run:async row=>{
           const input=window.prompt('Tên sơ đồ mới','diagram.drawio');if(input===null)return;
           const path=newDiagramPath(row.path,input),scope={sessionId:row.sessionId};
-          const result=await workspaceRequest(scope,path,'create',blank());
+          const result=await workspaceRequest(scope,path,'create',blank(),undefined,undefined,undefined,service);
           service.openFile(scope,result.path);
         }}));
     }
@@ -739,4 +778,4 @@ exports.name = 'dsh-drawio';
 exports.inject = ['slots'];
 exports.apply = apply;
 exports.PANEL_ID = PANEL_ID;
-exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, pdfFromPages, imageSiblingPath, validView, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };
+exports.__test = { ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, pdfFromPages, imageSiblingPath, validView, hostUrl, readRawDiagram, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };

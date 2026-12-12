@@ -67,3 +67,5 @@ For compatible DSH Hosts with native fs.writeBytes and a live workspace-write se
 - **Công cụ** exposes native Draw.io zoom, shape picker, undo/redo, selection delete, page and custom XML shape actions. The document panel height is configurable in Settings. Viewport scroll/zoom/page metadata is observed within the pinned isolated editor and stored per workspace/browser session.
 
 - **PDF vào workspace** exports the complete diagram to a new sibling PDF (8 MiB Host limit); Host builds the PDF from validated bounded JPEG pages and refuses overwrite.
+
+- If a Draw.io file contains a long embedded-image line, the native versioned workspace read bypasses CodeMirror's text line guard. If the guarded route fails, the viewer can read complete XML (8 MiB max) through Better Sidebar's existing authenticated raw file route, as a copy only. A 404/405 warning means the guarded route is unavailable or rejects the method; verify Host startup/restart and request routing before relying on workspace saves.

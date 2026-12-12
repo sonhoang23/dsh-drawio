@@ -161,3 +161,10 @@ test('viewport metadata includes bounded finite scroll coordinates',()=>{
 test('browser and Host PDF generators produce identical bytes',async()=>{
   const {pdfFromPages}=await import('../lib/pdf.js');const pages=[{jpeg:Uint8Array.from([255,216,0,255,217]),width:100,height:200}];assert.deepEqual(Buffer.from(pdfFromPages(pages)),Buffer.from(api.pdfFromPages(pages)));
 });
+
+test('Draw.io embedded image lines are not a Drawio size violation',()=>{
+  const xml='<mxfile><diagram><mxGraphModel><root><mxCell id="0" value="'+ 'a'.repeat(173581)+'"/></root></mxGraphModel></diagram></mxfile>';
+  assert.ok(api.validXml(xml));assert.equal(api.workspaceInput({path:'a.drawio',size:xml.length,content:xml}).xml,xml);
+  assert.match(api.workspaceInput({path:'a.drawio',largeFile:{size:xml.length,reason:'line'}}).error,/Better Sidebar/);
+  assert.match(api.workspaceInput({path:'a.drawio',largeFile:{size:api.LIMIT+1,reason:'size'}}).error,/8 MiB/);
+});
