@@ -43,3 +43,6 @@ GET/HEAD and POST on the established runtime-session URL are dispatched by one a
 
 ### Alpha.12 runtime compatibility
 Keep opaque iframe and exact-origin, nonce-bound communication. Startup diagnostics are limited to a fixed error code and allowlisted script basename, never raw stack, ticket, file content or credentials. One cache-busting retry is allowed for the three pinned local upstream deferred scripts only. PWA disabled; HTML entry script tags opt out of Rocket Loader and asset responses declare no-transform. No proxy security bypass or external fallback.
+
+## Soft Pastel Explainer default
+Canonical design guidance: https://github.com/sonhoang23/oh-my-data/blob/main/.agents/skills/references/soft-pastel-explainer.md (v1.0.0). Plugin carries a local token snapshot, no runtime network dependency. Palette application is an explicit style-only transaction; never infer a semantic redesign or change topology. New blank insertion defaults and AI creation guidance are separate; preserve saved overrides, legacy preset and all existing file bytes on open. No change to trust boundaries or versioned save.
