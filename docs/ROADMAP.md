@@ -152,3 +152,6 @@ Dependency: ST-01–04 → initial ST-09 acceptance → ST-05–07 → ST-08. No
 - STX-14: one-line compact main/compare toolbars, segmented comparison and expandable preview.
 - STX-15: auto-preview in canvas on preset selection, remove redundant inspector image, label selected preset and require counts.
 - STX-16: browser regression with wrapped article nodes, explicit palette and wide comparison. Candidate; latest CI and real DSH QA pending.
+
+## P10.2 — Soft Pastel Explainer (approved)
+- STX-17: add Explainer semantic preset and make fresh/new-document default; preserve explicit user choices and existing documents; candidate implemented, unit/browser CI and DSH QA pending.

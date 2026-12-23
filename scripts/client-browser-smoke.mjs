@@ -84,7 +84,7 @@ try{
       const saved=files.get('/ws/fixture.drawio').xml;
       const compressed=/<diagram\b[^>]*>([A-Za-z0-9+/=]+)<\/diagram>/.exec(saved);
       const decoded=compressed?decodeURIComponent(inflateRawSync(Buffer.from(compressed[1],'base64')).toString()):saved;
-      assert.match(decoded,/DSH_TEST_NODE/);assert.match(decoded,/fillColor=#DAE8FC/i);
+      assert.match(decoded,/DSH_TEST_NODE/);assert.match(decoded,/fillColor=#E5EFFB/i);
       const pages=[...saved.matchAll(/<diagram\b[^>]*>([A-Za-z0-9+/=]+)<\/diagram>/g)];
       assert.match(pages.length?pages.map(p=>decodeURIComponent(inflateRawSync(Buffer.from(p[1],'base64')).toString())).join('\n'):saved,/DSH_SECOND_PAGE/);
       const box=await page.locator('iframe').boundingBox();assert.ok(box&&box.height>200&&box.width>200);
