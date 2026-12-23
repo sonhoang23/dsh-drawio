@@ -1,94 +1,191 @@
+<div align="center">
+
 # DSH Drawio
 
-Independent Draw.io integration for DeepSeek Harness, not based on older diagram plugins.
+**Self-contained local Draw.io diagramming studio for [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness).**
 
-## Local editor candidate (v0.2.0-alpha.1)
+[![Version](https://img.shields.io/badge/version-0.2.0--alpha.20-blue.svg)](./package.json)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](./package.json)
+[![Draw.io](https://img.shields.io/badge/draw.io-v32.8.3-orange.svg)](./editor-lock.json)
 
-From the linked plugin checkout:
+[Features](#features) · [Quick Start](#quick-start) · [Usage & Exports](#usage--exports) · [Style Studio](#style-studio) · [AI Studio](#ai-studio) · [Development](#development) · [License](#license--attribution)
+
+</div>
+
+---
+
+## Overview
+
+**DSH Drawio** embeds a pinned, locally cached [Draw.io](https://github.com/jgraph/drawio) editor directly inside DeepSeek Harness (`dsh`). It runs completely self-contained—**no extra ports, no separate engine process, no tunnel hostnames, and no third-party cloud editor dependencies**.
+
+If the pinned Draw.io archive is missing or fails SHA-256 verification, Drawio Studio fails closed instead of falling back to a remote editor.
+
+---
+
+## Features
+
+| Area | Capabilities |
+| :--- | :--- |
+| **Local Editor Runtime** | Pinned Draw.io `v32.8.3` (`draw.war`, SHA-256 verified). Zero extra ports or processes. Built-in Safari & Cloudflare Rocket Loader compatibility. |
+| **Guarded Workspace Editing** | Open `.drawio` (and `.drawio.xml` with host sniff/dispatch) from Better Sidebar. Version-guarded **Save**, **Save As**, folder-menu create, and opt-in autosave with automatic copy-editing fallback. |
+| **Exports & Previews** | Export to **PNG** (48 px white safe margin), **passive SVG**, **local raster A4 PDF** (single-page or multi-page up to 30 pages), and `.drawio` XML—either as downloads or sibling workspace files. |
+| **Style Studio & Inspector** | 9 built-in presets (defaulting to **Soft Pastel Explainer**), 4 apply modes (`Semantic`, `Uniform`, `Keep Colors`, `Colors Only`), live debounced raster preview, synchronized diff comparison, and personal JSON palettes. |
+| **Consent-Gated AI Studio** | Propose diagrams or edits using a chosen DSH provider/model with explicit disclosure, optional editable session context (up to 6 recent messages), and side-by-side read-only diff preview. |
+| **Theme & Viewport Sync** | **Theme → Theo DSH** follows DSH's resolved theme (deferring dirty reloads). Remembers last page index and zoom per workspace/browser session. |
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- **Node.js** `>= 22`
+- **DeepSeek Harness (`dsh`)** with Better Sidebar / web profile support
+
+### 1. Clone, Fetch Editor, and Build
 
 ```sh
+git clone https://github.com/sonhoang23/dsh-drawio.git
+cd dsh-drawio
+
+# Download and SHA-256 verify the pinned Draw.io WAR (54.5 MB)
 npm run editor:fetch
+
+# Run unit tests and build client bundle
 npm test
 npm run build
 ```
 
-The first command acquires and verifies the exact upstream WAR (54.5 MB). No engine process, additional port, hostname or Cloudflare configuration is needed. No upstream binaries are committed; after acquisition the editor uses local assets only. If the archive is absent or invalid, Studio fails closed instead of opening a third-party editor.
+> [!NOTE]
+> No upstream binaries are committed to this repository. `npm run editor:fetch` downloads `draw.war` (`v32.8.3`) into `.editor-cache/` and verifies its exact size and SHA-256 hash against [`editor-lock.json`](./editor-lock.json).
 
-Install from the parent directory (existing linked installations can pull and restart):
+### 2. Install into DSH
+
+From the parent directory of `dsh-drawio`:
 
 ```sh
 dsh plugin --profile web add ./dsh-drawio
 dsh --profile web
 ```
 
-Open **Drawio Studio** from Better Sidebar. The panel automatically requests a local editor session and opens the pinned editor, without the trial consent screen. It currently supports blank diagrams, local XML import and .drawio download; workspace writing, multiple documents, mobile acceptance and release compliance are not complete. Real DSH desktop, mobile and Cloudflare acceptance remain pending.
+Open **Drawio Studio** from **Better Sidebar** to start creating blank diagrams, importing local XML, or editing workspace `.drawio` files.
 
-## Development and asset review
+### 3. Updating an Existing Installation
 
 ```sh
-npm test
-npm run build
-npm run editor:verify
-npm run editor:prepare
+cd dsh-drawio
+git pull --ff-only
 ```
 
-Node.js 22+ required. CI verifies the pinned archive, tests the Host capability and exercises actual upstream XML load/export in a Chromium fixture. The fixture is not a production engine. See docs/PROGRESS.md and docs/DESIGN_CONTRACT.md for gates.
+- Run `npm run editor:fetch` only if the pinned archive in `.editor-cache/` is missing or [`editor-lock.json`](./editor-lock.json) changed.
+- **Fully stop and restart the DSH Host** (not just the browser), then reload open browser tabs so Host and client protocols stay in sync.
 
-## Sources and attribution
+---
 
-Editor upstream: https://github.com/jgraph/drawio, https://www.drawio.com/docs/reference/embed-mode/ . Draw.io and diagrams.net marks belong to their owners. Plugin code MIT; upstream code/assets retain their individual terms. See docs/UPSTREAM.md for pin, notices and outstanding redistribution review.
+## Usage & Exports
 
-### Workspace preview candidate
-On a compatible Better Sidebar host, `.drawio` can be opened through its registered `fsRead` viewer; `.drawio.xml` detection requires host sniff/dispatch support. The editor loads a temporary editable copy and downloads it explicitly; it does not save changes to the original workspace file. Host dispatch and multiple-tab behavior still require real DSH QA.
+### Workspace Editing & Safety
 
-### Guarded workspace editing
-For compatible DSH Hosts with native fs.writeBytes and a live workspace-write session, the workspace viewer reads an opaque version and supports Save, Save As in the same directory, folder-menu create, and explicitly enabled autosave. If the Host rejects the scope, it falls back to editing a copy. Save conflicts never intentionally overwrite the stale version. Actual installed DSH write acceptance remains pending.
+- **Version-guarded writes:** Uses native DSH `fs.writeBytes` with an active owner session and `workspace-write` policy. Stale version conflicts preserve your draft and never silently overwrite files.
+- **Exclusive creation:** **Save As** and folder-menu creation refuse to overwrite existing files.
+- **Copy-editing fallback:** If guarded read/write is unavailable or out of scope, the viewer loads a temporary editable copy (up to 8 MiB via Better Sidebar's raw file route) so you can still edit and download `.drawio` XML.
+- **Opt-in recovery:** Browser session recovery and viewport restoration (page index & zoom) are available without automatic workspace writes.
 
-## Candidate v0.2.0-alpha.3
+### Export Options
 
-- The workspace editor uses authenticated native DSH fs version guards, requires an active owner session and a workspace-write policy, and falls back to copy editing when the required read capability is unavailable.
-- Save As and directory creation are exclusive creates; version conflicts preserve the draft. Browser session recovery is opt-in. PNG, restricted passive SVG, XML export and a DSH model proposal panel are available as candidates.
-- AI requests explicitly disclose the selected configured provider/model and optionally current diagram XML; no model tools or direct filesystem writes. Apply a reviewed proposal to the draft, then save explicitly.
-- No new runtime package dependencies or new ports. Existing linked installations need `git pull --ff-only` and a DSH restart; `npm run editor:fetch` is necessary only if the pinned archive is absent.
+| Export Target | Behavior & Limits |
+| :--- | :--- |
+| **PNG** (`Xuất → PNG vào workspace` / Download / Copy) | Renders with a **48 px white safe margin** (`.drawio` XML and PDF rendering are unaffected). Workspace export creates a new sibling file and refuses existing filenames. |
+| **SVG** (`SVG vào workspace` / Download) | Workspace export accepts only a **strictly passive SVG subset** and creates a new sibling file; complex or active SVGs are rejected (use PNG instead). |
+| **PDF (Current Page)** (`Xuất → PDF A4`) | Local raster A4 PDF fitted to portrait or landscape. |
+| **PDF (All Pages)** (`PDF tất cả trang` / `PDF vào workspace`) | Local raster A4 PDF up to **30 pages** (32 MiB aggregate image cap; **8 MiB** Host limit for workspace PDF). Vector PDF is not supported. |
+| **XML** (`.drawio`) | Native Draw.io XML import and download. |
 
+---
 
-### Document export and appearance (alpha.5)
-- **Xuất → PNG vào workspace** creates a new sibling image; it refuses an existing filename and is bound to the observed workspace root. SVG/XML downloads remain available.
-- PNG downloads, Copy PNG, preview and PNG-to-workspace add a 48 px white safe margin after render; the .drawio XML and PDF page rendering remain unchanged.
-- **Xuất → PDF A4** creates a local raster PDF of the current page, fitted to portrait or landscape A4. No remote conversion, vector or multi-page PDF export.
-- **Tài liệu → Ảnh xem trước** renders a current-page preview on demand. **Mẫu Draw.io** uses the pinned editor's built-in chooser; availability depends on local assets.
-- **Cài đặt → Theme → Theo DSH** follows DSH's resolved theme. Dirty editor reloads are deferred to protect changes.
-- The AI compare button opens two isolated read-only previews; the proposal is not saved until explicitly applied and saved.
+## Style Studio
 
-- **AI → Lấy ngữ cảnh phiên DSH** fetches up to six recent user/assistant text messages from the current live session, shows editable text, and only passes it to the chosen provider after consent. No system messages or tool results.
-- Workspace view restoration remembers the last observed page index and zoom within the browser session. Pure pan or page changes that emit no supported event are not captured.
+Open **Style** to open the right-side inspector (or compact mobile bottom panel; use **Rộng hơn** to collapse temporarily):
 
-- **PDF tất cả trang** exports up to 30 pages as local raster A4 PDF (32 MiB aggregate image cap); vector PDF is not claimed. **SVG vào workspace** accepts only a strictly passive SVG subset and exclusively creates a sibling; complex or active SVG is rejected, use PNG.
+- **Default Preset:** Fresh preferences and new blank documents default to **Soft Pastel Explainer** (white canvas, grid off, free canvas), alongside 8 other presets including *Soft Pastel Workflow*. Existing populated diagrams are never auto-restyled on open.
+- **Apply Modes:** `Semantic` (default), `Uniform`, `Keep Colors`, and `Colors Only`.
+- **Live Preview & Comparison:** Automatic debounced raster preview in the inspector, plus **Xem trước** for a side-by-side synchronized zoom/pan PNG comparison before applying.
+- **Undo-Safe Transactions:** Applying styles to selected elements or the current page uses native graph-model transactions that preserve geometry and support undo (locked/hidden/special shapes are skipped). Applying to all pages asks for confirmation and creates a guarded snapshot.
+- **Personal Palettes:** Save named favorites, extract styles from a selection, set a new-document default, and import/export presets as JSON.
 
-- **Công cụ** exposes native Draw.io zoom, shape picker, undo/redo, selection delete, page and custom XML shape actions. The document panel height is configurable in Settings. Viewport scroll/zoom/page metadata is observed within the pinned isolated editor and stored per workspace/browser session.
+---
 
-- **PDF vào workspace** exports the complete diagram to a new sibling PDF (8 MiB Host limit); Host builds the PDF from validated bounded JPEG pages and refuses overwrite.
+## AI Studio
 
-- If a Draw.io file contains a long embedded-image line, the native versioned workspace read bypasses CodeMirror's text line guard. If the guarded route fails, the viewer can read complete XML (8 MiB max) through Better Sidebar's existing authenticated raw file route, as a copy only. A 404/405 warning means the guarded route is unavailable or rejects the method; verify Host startup/restart and request routing before relying on workspace saves.
+- **Explicit Consent:** AI requests clearly disclose the selected configured provider/model and whether current diagram XML is included. No model tools or direct filesystem writes are granted.
+- **Session Context (`AI → Lấy ngữ cảnh phiên DSH`):** Fetches up to **6 recent user/assistant text messages** from the current live session (no system messages or tool results), lets you edit the text, and sends it only after consent.
+- **Safe Review:** Use the compare button to open two isolated read-only previews. Proposals are never written to your draft or workspace until you explicitly apply and save.
 
-### Workspace routing (alpha.11)
-The browser uses the existing authenticated editor bootstrap URL `/dsh-drawio/runtime-session`: GET opens the local runtime; POST performs the existing guarded workspace operation. The separate `/dsh-drawio/workspace` POST remains for older client bundles. No unguarded writes, static-ticket API forwarding, or new port. After pulling, fully restart the DSH Host (not merely the browser) and reload the page. Inspect the runtime-session POST response for `X-DSH-Drawio-API: 1`; an empty 404/405 without that marker indicates a stale/unregistered Host route, not a successful save. Existing copy-only fallback remains available when guarded read fails.
+---
 
-### Safari / Cloudflare compatibility candidate (alpha.12)
-Local runtime explicitly disables upstream PWA, marks entrypoint scripts to opt out of Rocket Loader, sets no-transform on assets, retries known startup scripts once, and reports a bounded error in the studio. WebKit iPhone-emulated CI supplements Chromium; physical Safari/Cloudflare remain a manual acceptance gate. Pull, restart the Host, and reload Safari. If initialization still fails, send the Vietnamese Studio error (not a full runtime URL containing the asset ticket). No Cloudflare changes are required by the plugin.
+## Architecture & Security
 
-### Style Studio (alpha.13 candidate)
-Open **Style** to choose a preset, preview a sample, adjust stroke/font/rounding and curve, and apply to selected nodes/edges or the current page. Native graph-model transaction retains geometry and supports the editor's undo mechanism; locked/hidden/special shapes are skipped. Last settings are remembered locally. Historically Soft Pastel was the initial panel preset; see alpha.20 below for the new default. Full-document application, actual diagram preview and advanced preset features are planned. Real runtime QA pending.
+<details>
+<summary><strong>Project layout, routing, and security boundaries</strong></summary>
 
-### Style Studio extended (alpha.14 candidate)
-Advanced preset tools support personal palettes, named favorites, JSON portability, selection extraction and new-document default. Preview actual snapshots; apply all pages with confirmation (native undo history resets; guarded snapshot restore before further edits). Native page/selection undo remains. AI receives the chosen style through normal consent. Selected sibling grid is a separate layout command. Actual runtime QA pending.
+```text
+dsh-drawio/
+├── lib/
+│   ├── index.js            # DSH plugin entry & Host capability registration
+│   ├── client.js           # Built client bundle (generated from src/client.js)
+│   ├── editor-resource.js  # Isolated local asset serving (blocks WEB-INF/META-INF)
+│   ├── editor-bridge.js    # Origin/source-validated iframe bridge
+│   ├── editor-host.js      # Host editor lifecycle
+│   ├── session-route.js    # /dsh-drawio/runtime-session GET/POST handler
+│   ├── workspace.js        # Version-guarded workspace read/write operations
+│   ├── ai.js               # Consent-gated AI proposal handler
+│   └── pdf.js              # Bounded local raster PDF builder
+├── src/
+│   └── client.js           # Better Sidebar / Studio client UI source
+├── scripts/                # Build, archive fetch/verify (editor-archive.mjs), tests, smokes
+├── docs/                   # MASTER_PLAN, ROADMAP, DESIGN_CONTRACT, PROGRESS, UPSTREAM
+├── cordis.patch.yml        # DSH bundle patch
+└── editor-lock.json        # Pinned Draw.io release URL, size, and SHA-256
+```
 
-### P10 — Style Inspector (alpha.16 candidate)
-Style opens a right inspector or a compact mobile bottom panel. Choose presets from visual cards, customize properties and manage personal presets in separate tabs. Semantic (default), Uniform, Keep Colors and Colors Only modes are available. Automatic preview computes a detached snapshot; use **Xem trước** for the native PNG comparison (no visible editor chrome), zoom/pan together, then apply explicitly. Layout is under Tools. Real browser QA pending.
+- **Authenticated routing:** Uses `/dsh-drawio/runtime-session` (`GET` boots the local runtime; `POST` executes guarded workspace operations and returns `X-DSH-Drawio-API: 1`).
+- **Strict isolation:** Rejects unknown iframe origins/sources and malformed events; no credentials or workspace API tokens cross the bridge.
+- **Safari & Cloudflare resilience:** Disables upstream PWA, opts entrypoint scripts out of Rocket Loader, sets `no-transform` on assets, and retries known startup scripts once.
 
-Alpha.17 adds automatic actual raster preview in the inspector with debounce and invalidation of obsolete replies; comparison has its own synchronized zoom/scroll (not the exact live editor viewport). No external renderer or automatic workspace writes.
+</details>
 
-Alpha.19: Style requires matching Host/client protocol. After updating, fully stop and restart DSH and reload browser tabs; mismatched runtime is reported explicitly. Preset selection with instant preview opens the canvas comparison. Use **Rộng hơn** to hide the inspector temporarily; toolbars scroll horizontally when narrow.
+---
 
-### Soft Pastel Explainer (alpha.20)
-The default for fresh Style Studio preferences and new blank documents (including folder-menu creation) is **Soft Pastel Explainer**. The nine presets include the legacy Soft Pastel Workflow palette. Explicit saved preferences and new-document overrides win; opening an existing populated diagram does not restyle it. AI Studio uses the selected/default palette and creation-only topology guidance; applying a preset still changes styles, not layout or geometry. New blank canvas: white, grid off, free canvas. Design source: [Soft Pastel Explainer Design System v1.0.0](https://github.com/sonhoang23/oh-my-data/blob/main/.agents/skills/references/soft-pastel-explainer.md). Actual DSH/browser QA pending.
+## Development
+
+```sh
+npm test                 # Run all Node built-in unit tests
+npm run build            # Rebuild lib/client.js from src/client.js
+npm run editor:fetch     # Download & verify pinned draw.war
+npm run editor:verify    # Verify cached archive integrity
+npm run editor:prepare   # Stage archive review & inventory in .editor-cache/
+npm run editor:smoke     # Chromium / WebKit editor smoke test
+npm run editor:client-smoke  # Client UI smoke test
+```
+
+For architecture decisions, gates, and implementation progress, see:
+- [`docs/MASTER_PLAN.md`](./docs/MASTER_PLAN.md)
+- [`docs/DESIGN_CONTRACT.md`](./docs/DESIGN_CONTRACT.md)
+- [`docs/ROADMAP.md`](./docs/ROADMAP.md)
+- [`docs/PROGRESS.md`](./docs/PROGRESS.md)
+- [`docs/UPSTREAM.md`](./docs/UPSTREAM.md)
+
+---
+
+## Current Status
+
+This plugin is currently in **alpha (`0.2.0-alpha.20`)**. Core editor hosting, unit tests, and Chromium/WebKit CI fixtures are active, while full manual acceptance on **real DSH Desktop, mobile Safari, and Cloudflare-proxied deployments** remains pending.
+
+---
+
+## License & Attribution
+
+- **Plugin code:** [MIT License](./LICENSE).
+- **Upstream Draw.io (`v32.8.3`):** [jgraph/drawio](https://github.com/jgraph/drawio) ([Embed Mode Reference](https://www.drawio.com/docs/reference/embed-mode/)). Draw.io and diagrams.net marks belong to their respective owners.
+- **Bundled upstream assets:** Retain their individual license terms (including `templates` under CC BY 4.0, `libavoid-js` under LGPL 2.1, and image/shape/stencil notice restrictions). See [`docs/UPSTREAM.md`](./docs/UPSTREAM.md) before redistributing extracted assets.
