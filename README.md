@@ -54,6 +54,7 @@ For compatible DSH Hosts with native fs.writeBytes and a live workspace-write se
 
 ### Document export and appearance (alpha.5)
 - **Xuất → PNG vào workspace** creates a new sibling image; it refuses an existing filename and is bound to the observed workspace root. SVG/XML downloads remain available.
+- PNG downloads, Copy PNG, preview and PNG-to-workspace add a 48 px white safe margin after render; the .drawio XML and PDF page rendering remain unchanged.
 - **Xuất → PDF A4** creates a local raster PDF of the current page, fitted to portrait or landscape A4. No remote conversion, vector or multi-page PDF export.
 - **Tài liệu → Ảnh xem trước** renders a current-page preview on demand. **Mẫu Draw.io** uses the pinned editor's built-in chooser; availability depends on local assets.
 - **Cài đặt → Theme → Theo DSH** follows DSH's resolved theme. Dirty editor reloads are deferred to protect changes.

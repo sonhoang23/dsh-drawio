@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const source = readFileSync(new URL('../src/client.js', import.meta.url), 'utf8');
 const react = { createElement() { return null; } }, exports = {};
-vm.runInNewContext(source, { console, require(id) { assert.equal(id, 'react'); return react; }, exports }, { filename: 'src/client.js' });
+const sandbox = { console, require(id) { assert.equal(id, 'react'); return react; }, exports };
+vm.runInNewContext(source, sandbox, { filename: 'src/client.js' });
 const api = exports.__test;
 test('recognizes XML and rejects non-XML, entities, and oversized inputs', () => {
   assert.ok(api.validXml(api.blank()));
@@ -20,6 +21,16 @@ test('normalizes unsafe names', () => {
   assert.equal(api.safeName('test.drawio'), 'test.drawio');
   assert.equal(api.safeName(''), 'diagram.drawio');
   assert.equal(api.safeName('a:b.xml'), 'a_b.drawio');
+});
+test('PNG safety margin adds bounded white padding without changing source data',async()=>{
+  let revoked=0,rendered,drawn;
+  sandbox.URL={createObjectURL:()=> 'blob:fixture',revokeObjectURL:()=>{revoked++;}};
+  sandbox.Image=class{naturalWidth=100;naturalHeight=60;set src(value){assert.equal(value,'blob:fixture');this.onload();}};
+  sandbox.document={createElement(name){assert.equal(name,'canvas');return {width:0,height:0,getContext(){return {fillStyle:'',fillRect(...args){rendered={fillStyle:this.fillStyle,fillRect:args};},drawImage(...args){drawn=args;}};},toBlob(callback,type){assert.equal(type,'image/png');rendered={...rendered,width:this.width,height:this.height};callback({size:128,type});}};}};
+  const sourcePng={size:1},result=await api.pngWithMargin(sourcePng);
+  assert.equal(api.PNG_EXPORT_MARGIN,48);assert.equal(result.size,128);assert.equal(revoked,1);
+  assert.equal(rendered.fillStyle,'#fff');assert.deepEqual(rendered.fillRect,[0,0,196,156]);assert.equal(rendered.width,196);assert.equal(rendered.height,156);
+  assert.equal(drawn[1],48);assert.equal(drawn[2],48);
 });
 test('rejects wrong iframe origin, window, events and formats', () => {
   const frame = {}, msg = { origin: api.ORIGIN, source: frame, data: '{"event":"init"}' };

@@ -6,6 +6,7 @@ const PANEL_ID = 'drawio';
 const ORIGIN = 'null';
 const URL_EDITOR = '/dsh-drawio/runtime-session';
 const LIMIT = 8 * 1024 * 1024;
+const PNG_EXPORT_MARGIN = 48;
 function blank() {
   const id = 'p-' + (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36));
   return '<mxfile><diagram id="' + id + '" name="Page-1"><mxGraphModel dx="900" dy="650" grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169"><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>';
@@ -60,6 +61,24 @@ function imageBlob(format,data){
     return new Blob([new XMLSerializer().serializeToString(parsed)],{type:'image/svg+xml'});
   }
   throw Error('Định dạng xuất không hỗ trợ');
+}
+async function pngWithMargin(blob,margin=PNG_EXPORT_MARGIN){
+  const url=URL.createObjectURL(blob);
+  try{
+    const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Không đọc được PNG để thêm lề'));img.src=url;});
+    const width=image.naturalWidth,height=image.naturalHeight,outWidth=width+margin*2,outHeight=height+margin*2;
+    if(!width||!height||outWidth>8192||outHeight>8192||outWidth*outHeight>16000000)throw Error('Ảnh PNG quá lớn để thêm lề an toàn');
+    const canvas=document.createElement('canvas');canvas.width=outWidth;canvas.height=outHeight;
+    const ctx=canvas.getContext('2d');if(!ctx)throw Error('Không tạo được canvas để thêm lề PNG');
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,outWidth,outHeight);ctx.drawImage(image,margin,margin);
+    const result=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    canvas.width=0;canvas.height=0;
+    if(!result||result.size>LIMIT)throw Error('PNG sau khi thêm lề vượt giới hạn 8 MiB');
+    return result;
+  }finally{URL.revokeObjectURL(url);}
+}
+async function pngDataUrl(blob){
+  return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(Error('Không mã hóa được PNG'));reader.onerror=()=>reject(Error('Không mã hóa được PNG'));reader.readAsDataURL(blob);});
 }
 // A self-contained raster PDF, one A4 page, no server or remote conversion.
 // The JPEG is produced locally from the editor's bounded PNG export.
@@ -613,7 +632,7 @@ function Page({initialXml, initialName, initialPage=0, previewOnly=false, raster
       }
     }
     startRef.current=start;
-    const onMessage=event=>{
+    const onMessage=async event=>{
       const win=frame.current&&frame.current.contentWindow,current=sessionRef.current,l=life.current;
       if(!alive||!current||!win||l.invalid||event.source!==win||event.origin!==ORIGIN)return;
       const handshake=acceptLocalHandshake(event,win,current.nonce);
@@ -684,10 +703,17 @@ function Page({initialXml, initialName, initialPage=0, previewOnly=false, raster
       if(data.event==='export'&&['png','svg'].includes(data.format)){
         const request=pending.current;
         if(!request||request.epoch!==docEpoch.current||request.id!==data.message?.dshRequestId||request.format!==data.format||!['image','copyImage','workspaceImage','thumbnail','pdf','pdfPage','rasterPreview'].includes(request.mode))return;
-        clearPending();
+        const addMargin=data.format==='png'&&['image','copyImage','workspaceImage','thumbnail'].includes(request.mode);
+        if(addMargin)clearTimeout(exportTimer.current);else clearPending();
         rememberView(key,data);
         try{
-          const blob=imageBlob(data.format,data.data);
+          let blob=imageBlob(data.format,data.data),exportData=data.data;
+          if(addMargin){
+            blob=await pngWithMargin(blob);
+            if(request.mode==='workspaceImage')exportData=await pngDataUrl(blob);
+            if(!active.current||request.epoch!==docEpoch.current||pending.current?.id!==request.id){if(pending.current?.id===request.id)clearPending();return;}
+            clearPending();
+          }
           if(request.mode==='rasterPreview'){onRaster?.(blob);return;}
           if(request.mode==='pdfPage'){
             const job=request.job;pngToJpeg(blob).then(image=>{if(!active.current)return;if(pending.current||loading.current||saving.current){setError('Có thao tác khác trong lúc xuất PDF; hãy thử lại');return;}job.pages.push(image);if(job.pages.reduce((sum,p)=>sum+p.jpeg.length,0)>32*1024*1024)throw Error('PDF vượt giới hạn 32 MiB ảnh');pdfNext(job);}).catch(e=>{if(active.current)setError(e.message);});
@@ -700,7 +726,7 @@ function Page({initialXml, initialName, initialPage=0, previewOnly=false, raster
           }else if(request.mode==='workspaceImage'){
             if(!workspace||saving.current||readOnlyRef.current)return;
             saving.current=true;
-            workspaceRequest(workspace.scope,request.path,data.format==='svg'?'exportSvg':'exportPng',data.format==='svg'?data.data:data.data,undefined,undefined,workspace.workspaceToken,service)
+            workspaceRequest(workspace.scope,request.path,data.format==='svg'?'exportSvg':'exportPng',exportData,undefined,undefined,workspace.workspaceToken,service)
               .then(result=>{if(active.current)setStatus('Đã xuất '+data.format.toUpperCase()+' vào workspace: '+result.path);})
               .catch(e=>{if(active.current)setError(e.message);})
               .finally(()=>{saving.current=false;});
@@ -711,7 +737,7 @@ function Page({initialXml, initialName, initialPage=0, previewOnly=false, raster
             downloadBlob(blob,safeName(request.name).replace(/\.drawio$/i,'.'+data.format));
             setStatus('Đã yêu cầu tải '+data.format.toUpperCase());
           }
-        }catch(e){setError(e.message);}
+        }catch(e){if(addMargin&&pending.current?.id===request.id)clearPending();setError(e.message);}
         return;
       }
       if(data.event==='export'&&data.format==='xml'){
@@ -816,13 +842,13 @@ function Page({initialXml, initialName, initialPage=0, previewOnly=false, raster
       h('span',{className:'dsh-toolbar-name',title:label,style:{fontSize:11,maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',marginLeft:'auto'}},label+(dirty?' • chưa lưu':''))),
     quick&&!previewOnly?h('div',{style:{display:'flex',gap:6,padding:6,overflowX:'auto',flexShrink:0}},...([['zoomIn','Zoom +'],['zoomOut','Zoom −'],...(!readOnly?[['showShapePicker','Thêm hình'],['toggleShapes','Ẩn/hiện Shapes'],['undo','Hoàn tác'],['redo','Làm lại'],['delete','Xóa chọn'],['insertPage','Thêm trang'],['duplicatePage','Nhân bản trang'],['createShape','Tạo shape XML'],['editShape','Sửa shape XML']]:[])]).map(([id,label])=>btn(label,()=>nativeAction(id),{flexShrink:0})),!readOnly?btn('Căn lưới vùng chọn',()=>{if(window.confirm('Căn lại vị trí node cùng nhóm?'))styleCommand('layout',styleSettings('pastel'),'selected');},{flexShrink:0}):null,btn('Đóng',()=>setQuick(false),{flexShrink:0})):null,
     documents?h('div',{style:{padding:8,display:'grid',gap:6,maxHeight:toolHeight+'vh',overflow:'auto'}},
-      h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},workspace&&!readOnly?btn('Nạp mẫu workspace',loadTemplate):null,workspace&&!readOnly?btn('Nhân bản / Save As',saveAs):null,!readOnly?btn('Mẫu Draw.io',chooseTemplate):null,btn('Ảnh xem trước',()=>exportImage('png',false,'thumbnail'))),
+      h('div',{style:{display:'flex',gap:6,flexWrap:'wrap'}},workspace&&!readOnly?btn('Nạp mẫu workspace',loadTemplate):null,workspace&&!readOnly?btn('Nhân bản / Save As',saveAs):null,!readOnly?btn('Mẫu Draw.io',chooseTemplate):null,btn('Ảnh xem trước (+48px lề)',()=>exportImage('png',false,'thumbnail'))),
       thumbnail?h('img',{src:thumbnail,alt:'Ảnh xem trước trang hiện tại',style:{maxWidth:'100%',maxHeight:160,objectFit:'contain',justifySelf:'start'}}):null,
       !readOnly?h('textarea',{value:paste,onChange:e=>setPaste(e.target.value),rows:3,placeholder:'Dán XML Draw.io từ clipboard',style:{width:'100%',boxSizing:'border-box'}}):null,
       !readOnly?btn('Nhập XML',importClipboard):null,
       (workspace?.scope||scope)&&service?h('div',null,h('strong',null,'Sơ đồ gần đây'),[...recentDiagrams.values()].filter(r=>r.scope.sessionId===(workspace?.scope||scope).sessionId).reverse().map(r=>h('div',{key:r.path},btn(r.path,()=>service.openFile?.(r.scope,r.path))))):null):null,
     aiOpen&&!readOnly?h(AiPanel,{service,scope:workspace?.scope||scope,current:()=>xml.current,apply:next=>{if(loading.current||pending.current||saving.current){setError('Editor đang xử lý');return;}docEpoch.current++;updateXml(next,true);loadEditor();setStatus('Đã áp dụng đề xuất vào bản nháp');},close:()=>setAiOpen(false)}):null,
-    exportMenu?h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,padding:6}},btn('PNG',()=>exportImage('png')),btn('SVG',()=>exportImage('svg')),btn('Copy PNG',()=>exportImage('png',true)),btn('PDF A4',()=>exportImage('png',false,'pdf')),btn('PDF tất cả trang',()=>exportAllPdf(false)),workspace&&!readOnly?btn('PDF vào workspace',()=>exportAllPdf(true)):null,workspace&&!readOnly?btn('PNG vào workspace',()=>exportWorkspaceImage('png')):null,workspace&&!readOnly?btn('SVG vào workspace',()=>exportWorkspaceImage('svg')):null,btn('XML',saveDownload)):null,
+    exportMenu?h('div',{style:{display:'flex',flexWrap:'wrap',gap:6,padding:6}},btn('PNG (+48px lề)',()=>exportImage('png')),btn('SVG',()=>exportImage('svg')),btn('Copy PNG (+48px lề)',()=>exportImage('png',true)),btn('PDF A4',()=>exportImage('png',false,'pdf')),btn('PDF tất cả trang',()=>exportAllPdf(false)),workspace&&!readOnly?btn('PDF vào workspace',()=>exportAllPdf(true)):null,workspace&&!readOnly?btn('PNG vào workspace (+48px lề)',()=>exportWorkspaceImage('png')):null,workspace&&!readOnly?btn('SVG vào workspace',()=>exportWorkspaceImage('svg')):null,btn('XML',saveDownload)):null,
     settings?h('div',{style:{display:'flex',flexWrap:'wrap',gap:8,padding:8,alignItems:'center',fontSize:13}},
       h('label',null,'Chiều cao bảng công cụ ',h('input',{type:'range',min:20,max:65,step:5,value:toolHeight,onChange:e=>{const n=Number(e.target.value);setToolHeight(n);try{localStorage.setItem('dsh-drawio:tool-height',String(n));}catch{}}}),' '+toolHeight+'%'),
       h('label',null,'Language ',h('select',{value:prefs.lang,onChange:e=>changePrefs({...prefs,lang:e.target.value})},h('option',{value:'vi'},'Tiếng Việt'),h('option',{value:'en'},'English'))),
@@ -930,4 +956,4 @@ exports.name = 'dsh-drawio';
 exports.inject = ['slots'];
 exports.apply = apply;
 exports.PANEL_ID = PANEL_ID;
-exports.__test = { checkedStyle, readLibrary, storedStyle, STYLE_PRESETS, styleSettings, readStylePrefs, ORIGIN, URL_EDITOR, LIMIT, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, pdfFromPages, imageSiblingPath, validView, hostUrl, readRawDiagram, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };
+exports.__test = { checkedStyle, readLibrary, storedStyle, STYLE_PRESETS, styleSettings, readStylePrefs, ORIGIN, URL_EDITOR, LIMIT, PNG_EXPORT_MARGIN, pngWithMargin, blank, validXml, safeName, parseEvent, registerWorkbench, localUrl, acceptLocalHandshake, workspaceFileKind, workspaceInput, newDiagramPath, siblingPath, pngSiblingPath, pdfFromJpeg, pdfFromPages, imageSiblingPath, validView, hostUrl, readRawDiagram, workspaceRequest, draftKey, getDraft, setDraft, rememberRecent };

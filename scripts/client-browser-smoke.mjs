@@ -90,7 +90,7 @@ try{
       const box=await page.locator('iframe').boundingBox();assert.ok(box&&box.height>200&&box.width>200);
       if(!mobile){
         await page.getByRole('button',{name:'Xuất',exact:true}).click();
-        await page.getByRole('button',{name:'PNG vào workspace',exact:true}).click();
+        await page.getByRole('button',{name:'PNG vào workspace (+48px lề)',exact:true}).click();
         await page.getByText('Đã xuất PNG vào workspace:',{exact:false}).waitFor({timeout:20000});
         assert.ok(files.has('/ws/fixture-preview.png'));
         const downloading=page.waitForEvent('download',{timeout:30000});
